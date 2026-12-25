@@ -1,0 +1,3225 @@
+```html
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Frölich Weihnachten, Lukas — Starlight Tree</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- MediaPipe Hands via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <style>
+    :root {
+      --bg-deep: #030712;
+      --gold: #f5d88c;
+      --champagne: #f8eed9;
+      --ivory: #fffcf5;
+      --glass-bg: rgba(7, 13, 28, 0.66);
+      --glass-border: rgba(226, 206, 162, 0.28);
+      --text-muted: rgba(244, 236, 220, 0.88);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040917;
+      color: var(--ivory);
+      font-family: 'Quicksand', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #scene {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #scene.grabbing { cursor: grabbing; }
+    #scene.hover-photo { cursor: pointer; }
+
+    #reticleLayer {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 50;
+      pointer-events: none;
+    }
+
+    .left-stack {
+      position: fixed;
+      top: 26px;
+      left: 34px;
+      z-index: 11;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 20px;
+      width: min(38vw, 450px);
+      pointer-events: none;
+    }
+
+    .header-overlay {
+      text-align: left;
+      width: 100%;
+    }
+
+    .title {
+      font-family: 'Caveat', cursive;
+      font-weight: 700;
+      font-size: clamp(2.5rem, 4.6vw, 3.95rem);
+      letter-spacing: 0.01em;
+      color: #fff6e0;
+      text-shadow:
+        0 0 24px rgba(245, 216, 140, 0.42),
+        0 3px 16px rgba(0, 0, 0, 0.78);
+      line-height: 1.02;
+    }
+
+    .dedication-wrap {
+      margin-top: 10px;
+      display: inline-flex;
+      align-items: flex-start;
+      gap: 8px;
+      pointer-events: auto;
+      padding: 4px 10px 4px 0;
+      border-radius: 12px;
+      transition: background 0.25s ease;
+    }
+
+    .dedication-wrap:hover {
+      background: rgba(255, 255, 255, 0.06);
+      padding-left: 8px;
+    }
+
+    .dedication {
+      font-family: 'Quicksand', sans-serif;
+      font-weight: 600;
+      font-size: clamp(1.04rem, 1.55vw, 1.24rem);
+      line-height: 1.45;
+      color: var(--text-muted);
+      outline: none;
+      border-bottom: 1px dashed transparent;
+      transition: border-color 0.25s ease, color 0.25s ease;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.88);
+    }
+
+    .dedication[contenteditable="true"]:focus {
+      color: var(--ivory);
+      border-bottom-color: rgba(245, 216, 140, 0.65);
+    }
+
+    .edit-note-btn {
+      background: none;
+      border: none;
+      color: rgba(245, 216, 140, 0.65);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      padding: 5px;
+      margin-top: 3px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      transition: color 0.2s, transform 0.2s;
+    }
+
+    .edit-note-btn:hover {
+      color: var(--gold);
+      transform: scale(1.12);
+    }
+
+    .swirl-prompt {
+      width: 100%;
+      padding: 18px 20px;
+      background: rgba(6, 12, 26, 0.62);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(245, 216, 140, 0.34);
+      border-radius: 20px;
+      text-align: left;
+      pointer-events: none;
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.55), 0 0 26px rgba(100, 180, 255, 0.08);
+      transition: opacity 0.65s ease, transform 0.65s ease;
+    }
+
+    .swirl-prompt.done {
+      opacity: 0;
+      transform: translateY(-10px) scale(0.96);
+    }
+
+    .swirl-content-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .gesture-icon-box {
+      width: 66px;
+      height: 66px;
+      border-radius: 16px;
+      background: radial-gradient(circle at 50% 45%, rgba(245, 216, 140, 0.18), rgba(110, 185, 255, 0.06));
+      border: 1px solid rgba(245, 216, 140, 0.40);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      color: #ffebc2;
+      box-shadow: inset 0 0 16px rgba(245, 216, 140, 0.12);
+    }
+
+    .gesture-icon-box svg {
+      width: 42px;
+      height: 42px;
+      filter: drop-shadow(0 0 8px rgba(245, 216, 140, 0.45));
+    }
+
+    .gesture-anim-swirl { animation: gentleOrbit 2.4s ease-in-out infinite; }
+    .gesture-anim-spark { animation: sparkPulse 1.5s ease-in-out infinite; }
+    .gesture-anim-raise { animation: raiseBounce 1.6s ease-in-out infinite; }
+
+    @keyframes gentleOrbit {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      25% { transform: translate(3px, -3px) rotate(6deg); }
+      50% { transform: translate(0, -5px) rotate(0deg); }
+      75% { transform: translate(-3px, -2px) rotate(-6deg); }
+    }
+
+    @keyframes sparkPulse {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.1); opacity: 1; }
+    }
+
+    @keyframes raiseBounce {
+      0%, 100% { transform: translateY(3px); }
+      50% { transform: translateY(-5px); }
+    }
+
+    .swirl-text-col {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .swirl-desc {
+      font-size: clamp(1.22rem, 1.9vw, 1.52rem);
+      font-weight: 700;
+      line-height: 1.42;
+      color: #fff9ec;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.78);
+    }
+
+    .swirl-bar-track {
+      height: 7px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 14px;
+      transition: opacity 0.4s ease, height 0.3s ease, margin 0.3s ease;
+    }
+
+    .swirl-bar-track.hidden-bar {
+      opacity: 0;
+      height: 0;
+      margin-top: 0;
+    }
+
+    .swirl-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #9ad8ff, #f5d88c, #ffffff);
+      box-shadow: 0 0 12px rgba(245, 216, 140, 0.65);
+      transition: width 0.08s linear;
+    }
+
+    .controls-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+      width: max-content;
+      max-width: 95vw;
+    }
+
+    .controls-pill {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(232, 214, 174, 0.22);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--champagne);
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      padding: 9px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: rgba(245, 216, 140, 0.16);
+      border-color: rgba(245, 216, 140, 0.52);
+      color: #fff;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 16px rgba(245, 216, 140, 0.18);
+    }
+
+    .btn:active { transform: translateY(0); }
+
+    .btn.active {
+      background: linear-gradient(135deg, rgba(245, 216, 140, 0.28), rgba(145, 205, 255, 0.14));
+      border-color: rgba(245, 216, 140, 0.72);
+      color: #fff9ec;
+      box-shadow: 0 0 18px rgba(245, 216, 140, 0.24);
+    }
+
+    .btn.attention {
+      border-color: rgba(245, 216, 140, 0.8);
+      box-shadow: 0 0 18px rgba(245, 216, 140, 0.35);
+      animation: btnGlow 2s ease-in-out infinite;
+    }
+
+    .btn.icon-only {
+      padding: 9px 10px;
+    }
+
+    .btn.danger:hover {
+      background: rgba(244, 63, 94, 0.22);
+      border-color: rgba(251, 113, 133, 0.65);
+      color: #ffe4e6;
+    }
+
+    .btn.hidden-btn {
+      display: none;
+    }
+
+    @keyframes btnGlow {
+      0%, 100% { box-shadow: 0 0 12px rgba(245, 216, 140, 0.22); }
+      50% { box-shadow: 0 0 24px rgba(245, 216, 140, 0.55); }
+    }
+
+    .btn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .hint-text {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: rgba(248, 238, 218, 0.82);
+      letter-spacing: 0.02em;
+      text-align: center;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .hint-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .music-popover {
+      position: fixed;
+      bottom: 108px;
+      left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      z-index: 20;
+      width: min(92vw, 360px);
+      background: rgba(8, 14, 30, 0.90);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(245, 216, 140, 0.34);
+      border-radius: 16px;
+      padding: 15px 16px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.24s ease, transform 0.24s ease;
+    }
+
+    .music-popover.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .music-pop-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 0.9rem;
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    .music-pop-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 1.15rem;
+      line-height: 1;
+    }
+
+    .music-track-name {
+      font-size: 0.82rem;
+      color: var(--champagne);
+      margin-bottom: 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      opacity: 0.9;
+    }
+
+    .music-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .music-url-input {
+      flex: 1;
+      min-width: 0;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(245, 216, 140, 0.22);
+      border-radius: 999px;
+      padding: 8px 12px;
+      color: var(--ivory);
+      font-family: inherit;
+      font-size: 0.8rem;
+      outline: none;
+    }
+
+    .music-url-input:focus {
+      border-color: rgba(245, 216, 140, 0.65);
+    }
+
+    .music-vol-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .music-vol-slider {
+      flex: 1;
+      accent-color: #f5d88c;
+      cursor: pointer;
+    }
+
+    .pip-panel {
+      position: fixed;
+      right: 22px;
+      top: 24px;
+      z-index: 15;
+      width: 228px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .pip-panel.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-10px) scale(0.95);
+    }
+
+    .pip-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      color: var(--champagne);
+      border-bottom: 1px solid rgba(245, 216, 140, 0.12);
+    }
+
+    .pip-status-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #4ade80;
+      box-shadow: 0 0 8px #4ade80;
+      margin-right: 6px;
+    }
+
+    .pip-status-dot.loading {
+      background: #f5d88c;
+      box-shadow: 0 0 8px #f5d88c;
+      animation: pulse 1.2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 1; }
+    }
+
+    .pip-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 1rem;
+      line-height: 1;
+      padding: 2px 4px;
+    }
+
+    .pip-close:hover { color: #fff; }
+
+    .pip-video-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #050814;
+    }
+
+    #webcamVideo { display: none; }
+
+    #handOverlay {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .pip-meter-track {
+      height: 4px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .pip-meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ff6b8b 0%, #f5d88c 55%, #4ade80 100%);
+      transition: width 0.08s linear;
+    }
+
+    .pip-gesture-badge {
+      padding: 7px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: rgba(248, 238, 218, 0.95);
+      text-align: center;
+      background: rgba(0, 0, 0, 0.35);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 30;
+      background: rgba(9, 15, 34, 0.92);
+      border: 1px solid rgba(245, 216, 140, 0.42);
+      color: var(--champagne);
+      padding: 10px 22px;
+      border-radius: 999px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      backdrop-filter: blur(12px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+      text-align: center;
+      max-width: 82vw;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(2, 5, 14, 0.86);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.32s ease;
+    }
+
+    .lightbox.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .lightbox-card {
+      position: relative;
+      max-width: min(88vw, 680px);
+      max-height: 84vh;
+      background: linear-gradient(160deg, rgba(24, 30, 52, 0.96), rgba(9, 13, 28, 0.98));
+      border: 1px solid rgba(245, 216, 140, 0.5);
+      border-radius: 22px 22px 16px 16px;
+      padding: 18px 18px 20px;
+      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.78), 0 0 52px rgba(245, 216, 140, 0.18);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: scale(0.92);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .lightbox.open .lightbox-card { transform: scale(1); }
+
+    .lightbox-img {
+      max-width: 100%;
+      max-height: 62vh;
+      border-radius: 10px;
+      border: 1px solid rgba(245, 216, 140, 0.25);
+      object-fit: contain;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    }
+
+    .lightbox-footer {
+      width: 100%;
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .lightbox-caption {
+      font-family: 'Caveat', cursive;
+      font-size: 1.75rem;
+      color: var(--champagne);
+      flex: 1;
+      text-align: center;
+    }
+
+    .lightbox-delete {
+      font-size: 0.76rem;
+      padding: 6px 11px;
+    }
+
+    .lightbox-nav {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      border: 1px solid rgba(245, 216, 140, 0.38);
+      background: rgba(8, 12, 28, 0.82);
+      color: var(--champagne);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 1.35rem;
+      transition: all 0.2s;
+    }
+
+    .lightbox-nav:hover, .lightbox-nav.dwell-hover {
+      background: rgba(245, 216, 140, 0.28);
+      border-color: var(--gold);
+    }
+
+    .lightbox-prev { left: -60px; }
+    .lightbox-next { right: -60px; }
+
+    .lightbox-close {
+      position: absolute;
+      top: -18px;
+      right: -18px;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid rgba(245, 216, 140, 0.5);
+      background: #101833;
+      color: var(--champagne);
+      cursor: pointer;
+      font-size: 1.25rem;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+      transition: all 0.2s;
+    }
+
+    .lightbox-close:hover, .lightbox-close.dwell-hover {
+      background: var(--gold);
+      color: #080c1a;
+    }
+
+    @media (max-width: 820px) {
+      .left-stack {
+        top: 16px;
+        left: 16px;
+        width: calc(100vw - 180px);
+      }
+      .swirl-prompt {
+        position: fixed;
+        bottom: 120px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(92vw, 400px);
+        padding: 14px 16px;
+      }
+      .swirl-prompt.done {
+        transform: translateX(-50%) translateY(8px) scale(0.96);
+      }
+      .gesture-icon-box { width: 54px; height: 54px; }
+      .gesture-icon-box svg { width: 34px; height: 34px; }
+      .pip-panel { top: 16px; right: 14px; width: 156px; }
+      .controls-bar { bottom: 14px; }
+      .music-popover { bottom: 116px; }
+      .btn { padding: 7px 10px; font-size: 0.76rem; }
+      .hint-text { font-size: 0.76rem; }
+      .lightbox-prev { left: 8px; }
+      .lightbox-next { right: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <canvas id="reticleLayer"></canvas>
+
+  <div class="left-stack">
+    <header class="header-overlay">
+      <h1 class="title">Frölich Weihnachten,<br />Lukas ♡</h1>
+      <div class="dedication-wrap" title="Klicke hier, um deine Nachricht anzupassen">
+        <p id="dedicationText" class="dedication" contenteditable="true" spellcheck="false">
+          Jeder Stern hält eine schöne Erinnerung fest — voller Wärme, Licht &amp; Schnee ✨
+        </p>
+        <button id="editNoteBtn" class="edit-note-btn" aria-label="Edit dedication note">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="swirlPrompt" class="swirl-prompt" role="status" aria-live="polite">
+      <div class="swirl-content-row">
+        <div id="gestureIconBox" class="gesture-icon-box" aria-hidden="true"></div>
+        <div class="swirl-text-col">
+          <p id="swirlDesc" class="swirl-desc">
+            Bitte schwungvoll mit dem Finger vor der Kamera wedeln oder kreisen, damit sich der Baum aus Sternen formt.
+          </p>
+        </div>
+      </div>
+      <div id="swirlBarTrack" class="swirl-bar-track">
+        <div id="swirlBarFill" class="swirl-bar-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <audio id="bgAudio" loop preload="auto"></audio>
+
+  <div id="musicPopover" class="music-popover" aria-label="Holiday music controls">
+    <div class="music-pop-header">
+      <span>Weihnachtsmusik</span>
+      <button id="musicPopClose" class="music-pop-close" type="button" aria-label="Close">&times;</button>
+    </div>
+    <div id="musicTrackName" class="music-track-name">Keine Musik gewählt — MP3 auswählen oder hierher ziehen</div>
+    <div class="music-row">
+      <input id="musicFileInput" type="file" accept="audio/*" hidden />
+      <button id="chooseAudioBtn" class="btn" type="button" style="flex:1; justify-content:center;">
+        MP3 / Audio wählen
+      </button>
+      <button id="playPauseBtn" class="btn" type="button" style="min-width:84px; justify-content:center;">
+        Play
+      </button>
+    </div>
+    <div class="music-row">
+      <input id="musicUrlInput" class="music-url-input" type="url" placeholder="Oder direkte .mp3-URL einfügen…" />
+      <button id="loadUrlBtn" class="btn" type="button">Laden</button>
+    </div>
+    <div class="music-vol-row">
+      <span>Lautstärke</span>
+      <input id="musicVolSlider" class="music-vol-slider" type="range" min="0" max="1" step="0.02" value="0.40" />
+      <span id="musicVolValue">40%</span>
+    </div>
+  </div>
+
+  <div class="controls-bar">
+    <div class="controls-pill">
+      <input id="photoInput" type="file" multiple accept="image/*" hidden />
+      <button id="uploadBtn" class="btn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+          <circle cx="8.5" cy="8.5" r="1.5"></circle>
+          <path d="M21 15l-5-5L5 21"></path>
+        </svg>
+        <span>Fotos hochladen</span>
+      </button>
+
+      <button id="clearPhotosBtn" class="btn icon-only danger hidden-btn" type="button" title="Alle hochgeladenen Fotos entfernen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"></polyline>
+          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+          <path d="M10 11v6M14 11v6"></path>
+        </svg>
+      </button>
+
+      <button id="saveGiftBtn" class="btn" type="button" title="Speichert deine Fotos dauerhaft in einer neuen index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span>Geschenk speichern</span>
+      </button>
+
+      <button id="dispenseBtn" class="btn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"></path>
+        </svg>
+        <span id="dispenseLabel">Sterne verteilen</span>
+      </button>
+
+      <button id="musicBtn" class="btn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 18V5l12-2v13"></path>
+          <circle cx="6" cy="18" r="3"></circle>
+          <circle cx="18" cy="16" r="3"></circle>
+        </svg>
+        <span id="musicLabel">Musik</span>
+      </button>
+
+      <button id="cameraBtn" class="btn attention" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 7l-7 5 7 5V7z"></path>
+          <rect x="1" y="5" width="15" height="14" rx="2"></rect>
+        </svg>
+        <span id="cameraLabel">Kamera aktivieren</span>
+      </button>
+    </div>
+    <div class="hint-text">
+      <span class="hint-chip">🖐️ Offene Hand = Verteilen</span>
+      <span>•</span>
+      <span class="hint-chip">✊ Faust = Baum</span>
+      <span>•</span>
+      <span class="hint-chip">☝️ 1 Sek. auf Foto = Ansehen</span>
+    </div>
+  </div>
+
+  <aside id="pipPanel" class="pip-panel hidden" aria-label="Hand tracking preview">
+    <div class="pip-header">
+      <span><span id="pipDot" class="pip-status-dot loading"></span>Handsteuerung</span>
+      <button id="pipCloseBtn" class="pip-close" type="button" title="Kamera ausschalten">&times;</button>
+    </div>
+    <div class="pip-video-wrap">
+      <video id="webcamVideo" playsinline muted></video>
+      <canvas id="handOverlay" width="240" height="180"></canvas>
+    </div>
+    <div class="pip-meter-track">
+      <div id="pipMeterFill" class="pip-meter-fill"></div>
+    </div>
+    <div id="pipGestureBadge" class="pip-gesture-badge">Tracker wird gestartet…</div>
+  </aside>
+
+  <div id="lightbox" class="lightbox" aria-hidden="true">
+    <div class="lightbox-card">
+      <button id="lightboxClose" class="lightbox-close" type="button" aria-label="Close">&times;</button>
+      <button id="lightboxPrev" class="lightbox-nav lightbox-prev" type="button" aria-label="Previous">&#8249;</button>
+      <img id="lightboxImg" class="lightbox-img" src="" alt="Holiday memory" />
+      <button id="lightboxNext" class="lightbox-nav lightbox-next" type="button" aria-label="Next">&#8250;</button>
+      <div class="lightbox-footer">
+        <p id="lightboxCaption" class="lightbox-caption"></p>
+        <button id="lightboxDelete" class="btn danger lightbox-delete" type="button" title="Dieses Foto löschen">Entfernen</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* __BAKED_CONFIG_START__ */
+      const DEFAULT_MUSIC_URL = '';
+      const BAKED_DEDICATION = '';
+      const BAKED_PHOTOS = [];
+      /* __BAKED_CONFIG_END__ */
+
+      // ============================================================
+      // 1. DOM & GESTURE ICON SVGs
+      // ============================================================
+      const canvas = document.getElementById('scene');
+      const ctx = canvas.getContext('2d');
+      const reticleCanvas = document.getElementById('reticleLayer');
+      const rCtx = reticleCanvas.getContext('2d');
+
+      const bgCanvas = document.createElement('canvas');
+      const bgCtx = bgCanvas.getContext('2d');
+
+      const swirlPrompt = document.getElementById('swirlPrompt');
+      const swirlDesc = document.getElementById('swirlDesc');
+      const swirlBarTrack = document.getElementById('swirlBarTrack');
+      const swirlBarFill = document.getElementById('swirlBarFill');
+      const gestureIconBox = document.getElementById('gestureIconBox');
+
+      const GESTURE_ICONS = {
+        swirl: `
+          <svg class="gesture-anim-swirl" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 15c2-6 10-9 18-7 7 2 11 8 9 14-2 5-8 7-13 6" stroke-dasharray="4 3" opacity="0.85"/>
+            <path d="M22 6l4 2-2 4"/>
+            <path d="M24 22v10a3 3 0 0 0 6 0v-4a2.5 2.5 0 0 1 5 0v5a8 8 0 0 1-16 0v-4a2.5 2.5 0 0 1 5 0"/>
+            <path d="M21 23v-7a3 3 0 0 1 6 0v7" fill="rgba(245,216,140,0.16)"/>
+            <circle cx="11" cy="10" r="1.5" fill="currentColor" stroke="none"/>
+            <circle cx="38" cy="12" r="1.3" fill="currentColor" stroke="none"/>
+          </svg>`,
+        spark: `
+          <svg class="gesture-anim-spark" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M24 5l1.8 4.8L30.5 11.5l-4.7 1.7L24 18l-1.8-4.8-4.7-1.7 4.7-1.7z" fill="rgba(255,220,120,0.45)"/>
+            <path d="M13 38c0-6 4-11 8-14 1.8-1.4 3-3 3-5"/>
+            <path d="M35 38c0-6-4-11-8-14-1.8-1.4-3-3-3-5"/>
+            <path d="M18 39c1-4 3-7 6-9 3 2 5 5 6 9" fill="rgba(245,216,140,0.15)"/>
+            <circle cx="13" cy="13" r="1.4" fill="currentColor" stroke="none"/>
+            <circle cx="36" cy="14" r="1.4" fill="currentColor" stroke="none"/>
+            <circle cx="24" cy="2" r="1.2" fill="currentColor" stroke="none"/>
+          </svg>`,
+        raise: `
+          <svg class="gesture-anim-raise" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 16V6m0 0l-4 4m4-4l4 4" stroke="#fff3c4"/>
+            <path d="M37 16V6m0 0l-4 4m4-4l4 4" stroke="#fff3c4"/>
+            <path d="M18 29V18a2 2 0 0 1 4 0v9m0-11a2 2 0 0 1 4 0v11m0-10a2 2 0 0 1 4 0v10m0-6a2 2 0 0 1 4 0v12c0 6-4 10-10 10h-2c-5 0-9-4-9-9v-7a2 2 0 0 1 4 0v4" fill="rgba(245,216,140,0.14)"/>
+          </svg>`
+      };
+      gestureIconBox.innerHTML = GESTURE_ICONS.swirl;
+
+      const uploadBtn = document.getElementById('uploadBtn');
+      const clearPhotosBtn = document.getElementById('clearPhotosBtn');
+      const saveGiftBtn = document.getElementById('saveGiftBtn');
+      const photoInput = document.getElementById('photoInput');
+      const dispenseBtn = document.getElementById('dispenseBtn');
+      const dispenseLabel = document.getElementById('dispenseLabel');
+
+      const musicBtn = document.getElementById('musicBtn');
+      const musicLabel = document.getElementById('musicLabel');
+      const musicPopover = document.getElementById('musicPopover');
+      const musicPopClose = document.getElementById('musicPopClose');
+      const musicTrackName = document.getElementById('musicTrackName');
+      const musicFileInput = document.getElementById('musicFileInput');
+      const chooseAudioBtn = document.getElementById('chooseAudioBtn');
+      const playPauseBtn = document.getElementById('playPauseBtn');
+      const musicUrlInput = document.getElementById('musicUrlInput');
+      const loadUrlBtn = document.getElementById('loadUrlBtn');
+      const musicVolSlider = document.getElementById('musicVolSlider');
+      const musicVolValue = document.getElementById('musicVolValue');
+      const bgAudio = document.getElementById('bgAudio');
+
+      const cameraBtn = document.getElementById('cameraBtn');
+      const cameraLabel = document.getElementById('cameraLabel');
+      const toastEl = document.getElementById('toast');
+
+      const dedicationEl = document.getElementById('dedicationText');
+      const editNoteBtn = document.getElementById('editNoteBtn');
+
+      const pipPanel = document.getElementById('pipPanel');
+      const pipDot = document.getElementById('pipDot');
+      const pipCloseBtn = document.getElementById('pipCloseBtn');
+      const pipGestureBadge = document.getElementById('pipGestureBadge');
+      const pipMeterFill = document.getElementById('pipMeterFill');
+      const webcamVideo = document.getElementById('webcamVideo');
+      const handOverlay = document.getElementById('handOverlay');
+      const handCtx = handOverlay.getContext('2d');
+
+      const lightbox = document.getElementById('lightbox');
+      const lightboxImg = document.getElementById('lightboxImg');
+      const lightboxCaption = document.getElementById('lightboxCaption');
+      const lightboxClose = document.getElementById('lightboxClose');
+      const lightboxPrev = document.getElementById('lightboxPrev');
+      const lightboxNext = document.getElementById('lightboxNext');
+      const lightboxDelete = document.getElementById('lightboxDelete');
+
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      // ============================================================
+      // 2. PAINTERLY WINTER WONDERLAND BACKDROP
+      // ============================================================
+      function drawPineSilhouette(g, cx, baseY, h, w, color, snowTint) {
+        const layers = 6;
+        g.fillStyle = color;
+        for (let i = 0; i < layers; i++) {
+          const frac = i / layers;
+          const topY = baseY - h + frac * h * 0.62;
+          const botY = topY + h * 0.34;
+          const halfW = (w * 0.25) + frac * (w * 0.45);
+          g.beginPath();
+          g.moveTo(cx, topY);
+          g.lineTo(cx - halfW, botY);
+          g.lineTo(cx + halfW, botY);
+          g.closePath();
+          g.fill();
+
+          if (snowTint) {
+            g.strokeStyle = snowTint;
+            g.lineWidth = 1.4;
+            g.beginPath();
+            g.moveTo(cx, topY);
+            g.lineTo(cx - halfW * 0.78, botY - 2);
+            g.stroke();
+          }
+        }
+      }
+
+      function renderWinterBackdrop() {
+        const w = width;
+        const h = height;
+        bgCanvas.width = Math.floor(w * dpr);
+        bgCanvas.height = Math.floor(h * dpr);
+        const g = bgCtx;
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const horizonY = h * 0.58;
+
+        const sky = g.createLinearGradient(0, 0, 0, horizonY);
+        sky.addColorStop(0, '#030816');
+        sky.addColorStop(0.48, '#0a1833');
+        sky.addColorStop(1, '#182f54');
+        g.fillStyle = sky;
+        g.fillRect(0, 0, w, horizonY);
+
+        for (let i = 0; i < 120; i++) {
+          const sx = ((i * 197 + 43) % 1000) / 1000 * w;
+          const sy = ((i * 313 + 17) % 1000) / 1000 * (horizonY * 0.75);
+          const sr = (i % 4 === 0) ? 1.4 : 0.8;
+          g.fillStyle = `rgba(225, 240, 255, ${0.22 + (i % 5) * 0.12})`;
+          g.beginPath();
+          g.arc(sx, sy, sr, 0, Math.PI * 2);
+          g.fill();
+        }
+
+        g.save();
+        g.globalCompositeOperation = 'lighter';
+        const aurBands = [
+          { x0: -w * 0.05, y0: h * 0.08, x1: w * 0.48, y1: h * 0.34, c1: 'rgba(26, 206, 168, 0.20)', c2: 'rgba(72, 148, 255, 0.08)' },
+          { x0: w * 0.05, y0: h * 0.02, x1: w * 0.42, y1: h * 0.26, c1: 'rgba(84, 240, 198, 0.14)', c2: 'rgba(130, 100, 255, 0.06)' }
+        ];
+        aurBands.forEach(b => {
+          const grad = g.createLinearGradient(b.x0, b.y0, b.x1, b.y1);
+          grad.addColorStop(0, 'rgba(0,0,0,0)');
+          grad.addColorStop(0.35, b.c1);
+          grad.addColorStop(0.72, b.c2);
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = grad;
+          g.beginPath();
+          g.moveTo(b.x0, b.y0);
+          g.bezierCurveTo(w * 0.18, h * 0.28, w * 0.28, h * 0.04, b.x1, b.y1);
+          g.lineTo(b.x1 + w * 0.06, b.y1 + h * 0.12);
+          g.bezierCurveTo(w * 0.24, h * 0.16, w * 0.15, h * 0.42, b.x0, b.y0 + h * 0.14);
+          g.closePath();
+          g.fill();
+        });
+        g.restore();
+
+        const drawSkySpark = (fx, fy, rad, col) => {
+          g.save();
+          g.globalCompositeOperation = 'lighter';
+          for (let a = 0; a < 16; a++) {
+            const ang = (a / 16) * Math.PI * 2;
+            const len = rad * (a % 2 === 0 ? 1 : 0.65);
+            const grad = g.createLinearGradient(fx, fy, fx + Math.cos(ang) * len, fy + Math.sin(ang) * len);
+            grad.addColorStop(0, col);
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            g.strokeStyle = grad;
+            g.lineWidth = 1.2;
+            g.beginPath();
+            g.moveTo(fx, fy);
+            g.lineTo(fx + Math.cos(ang) * len, fy + Math.sin(ang) * len);
+            g.stroke();
+          }
+          g.restore();
+        };
+        drawSkySpark(w * 0.78, h * 0.20, 44, 'rgba(218, 162, 255, 0.30)');
+        drawSkySpark(w * 0.26, h * 0.22, 36, 'rgba(130, 232, 255, 0.25)');
+
+        const drawMountains = (peaks, baseFill, ridgeStroke) => {
+          g.fillStyle = baseFill;
+          g.beginPath();
+          g.moveTo(0, horizonY);
+          peaks.forEach(([px, py]) => g.lineTo(px * w, py * h));
+          g.lineTo(w, horizonY);
+          g.closePath();
+          g.fill();
+
+          g.strokeStyle = ridgeStroke;
+          g.lineWidth = 1.4;
+          g.beginPath();
+          peaks.forEach(([px, py], idx) => {
+            if (idx === 0) g.moveTo(px * w, py * h);
+            else g.lineTo(px * w, py * h);
+          });
+          g.stroke();
+        };
+
+        drawMountains(
+          [[0,0.44],[0.09,0.36],[0.18,0.42],[0.29,0.35],[0.41,0.44],[0.55,0.48],[0.68,0.38],[0.79,0.34],[0.91,0.43],[1,0.38]],
+          '#112344',
+          'rgba(180, 214, 255, 0.20)'
+        );
+        drawMountains(
+          [[0,0.52],[0.13,0.45],[0.25,0.51],[0.36,0.47],[0.49,0.56],[0.63,0.49],[0.75,0.45],[0.88,0.51],[1,0.47]],
+          '#0b162d',
+          'rgba(165, 205, 250, 0.16)'
+        );
+
+        const mist = g.createLinearGradient(0, horizonY - 55, 0, horizonY + 18);
+        mist.addColorStop(0, 'rgba(34, 62, 108, 0)');
+        mist.addColorStop(0.7, 'rgba(56, 94, 148, 0.22)');
+        mist.addColorStop(1, 'rgba(20, 42, 78, 0)');
+        g.fillStyle = mist;
+        g.fillRect(0, horizonY - 55, w, 74);
+
+        const lake = g.createLinearGradient(0, horizonY, 0, h);
+        lake.addColorStop(0, '#0f2240');
+        lake.addColorStop(0.35, '#09162d');
+        lake.addColorStop(1, '#030814');
+        g.fillStyle = lake;
+        g.fillRect(0, horizonY, w, h - horizonY);
+
+        const lakeAur = g.createRadialGradient(w * 0.22, horizonY + h * 0.12, 10, w * 0.22, horizonY + h * 0.12, w * 0.28);
+        lakeAur.addColorStop(0, 'rgba(42, 195, 165, 0.14)');
+        lakeAur.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = lakeAur;
+        g.fillRect(0, horizonY, w, h - horizonY);
+
+        const cabX = w * 0.82;
+        const cabY = horizonY + 6;
+        const cabScale = Math.max(0.7, Math.min(1.15, w / 1250));
+
+        g.fillStyle = '#091224';
+        g.beginPath();
+        g.moveTo(w * 0.66, horizonY + 4);
+        g.quadraticCurveTo(w * 0.82, horizonY - 10, w, horizonY + 8);
+        g.lineTo(w, horizonY + 28);
+        g.quadraticCurveTo(w * 0.80, horizonY + 22, w * 0.66, horizonY + 4);
+        g.fill();
+
+        drawPineSilhouette(g, cabX - 68 * cabScale, cabY + 6, 86 * cabScale, 42 * cabScale, '#0a1628', 'rgba(200,225,255,0.22)');
+        drawPineSilhouette(g, cabX - 42 * cabScale, cabY + 4, 68 * cabScale, 34 * cabScale, '#0d1b30', 'rgba(245,216,140,0.24)');
+        drawPineSilhouette(g, cabX + 56 * cabScale, cabY + 8, 92 * cabScale, 46 * cabScale, '#0a1628', 'rgba(200,225,255,0.22)');
+
+        g.save();
+        g.translate(cabX, cabY);
+        g.scale(cabScale, cabScale);
+
+        g.fillStyle = '#251c1d';
+        g.fillRect(-34, -28, 68, 30);
+
+        const cabGlow = g.createRadialGradient(0, -12, 4, 0, -12, 85);
+        cabGlow.addColorStop(0, 'rgba(255, 194, 96, 0.34)');
+        cabGlow.addColorStop(1, 'rgba(255, 165, 56, 0)');
+        g.fillStyle = cabGlow;
+        g.beginPath();
+        g.arc(0, -12, 85, 0, Math.PI * 2);
+        g.fill();
+
+        g.fillStyle = '#ffcf70';
+        g.fillRect(-22, -20, 14, 13);
+        g.fillRect(-2, -20, 14, 13);
+        g.fillRect(18, -19, 10, 16);
+
+        g.fillStyle = '#cfdcf0';
+        g.beginPath();
+        g.moveTo(-44, -26);
+        g.lineTo(0, -52);
+        g.lineTo(44, -26);
+        g.lineTo(36, -22);
+        g.lineTo(0, -45);
+        g.lineTo(-36, -22);
+        g.closePath();
+        g.fill();
+        g.restore();
+
+        for (let r = 0; r < 14; r++) {
+          const ry = cabY + 18 + r * 9;
+          const rw = (28 - r * 1.4) * cabScale;
+          g.fillStyle = `rgba(255, 196, 98, ${0.24 - r * 0.015})`;
+          g.fillRect(cabX - rw * 0.5 + Math.sin(r * 1.7) * 5, ry, Math.max(4, rw), 2.5);
+        }
+
+        drawPineSilhouette(g, w * 0.02, h * 0.92, h * 0.72, w * 0.16, '#050c1a', 'rgba(180,215,255,0.20)');
+        drawPineSilhouette(g, w * 0.08, h * 0.96, h * 0.42, w * 0.11, '#071124', 'rgba(180,215,255,0.16)');
+        drawPineSilhouette(g, w * 0.98, h * 0.94, h * 0.74, w * 0.17, '#050c1a', 'rgba(180,215,255,0.20)');
+        drawPineSilhouette(g, w * 0.92, h * 0.96, h * 0.44, w * 0.11, '#071124', 'rgba(180,215,255,0.16)');
+
+        g.fillStyle = '#0c182e';
+        g.beginPath();
+        g.moveTo(0, h * 0.88);
+        g.quadraticCurveTo(w * 0.12, h * 0.90, w * 0.22, h);
+        g.lineTo(0, h);
+        g.closePath();
+        g.fill();
+
+        g.beginPath();
+        g.moveTo(w, h * 0.88);
+        g.quadraticCurveTo(w * 0.88, h * 0.90, w * 0.78, h);
+        g.lineTo(w, h);
+        g.closePath();
+        g.fill();
+      }
+
+      function resizeCanvas() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        reticleCanvas.width = Math.floor(width * dpr);
+        reticleCanvas.height = Math.floor(height * dpr);
+        rCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        renderWinterBackdrop();
+      }
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      const NOTE_KEY = 'starlight_tree_dedication_lukas_v3';
+      if (BAKED_DEDICATION) {
+        dedicationEl.textContent = BAKED_DEDICATION;
+      } else {
+        const savedNote = localStorage.getItem(NOTE_KEY);
+        if (savedNote) dedicationEl.textContent = savedNote;
+      }
+      dedicationEl.addEventListener('input', () => {
+        try { localStorage.setItem(NOTE_KEY, dedicationEl.textContent.trim()); } catch (e) {}
+      });
+      editNoteBtn.addEventListener('click', () => {
+        dedicationEl.focus();
+        const range = document.createRange();
+        range.selectNodeContents(dedicationEl);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      });
+
+      let toastTimer = null;
+      function showToast(msg, duration = 4000) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), duration);
+      }
+
+      // ============================================================
+      // 3. REAL HTML5 AUDIO PLAYER
+      // ============================================================
+      let currentObjectUrl = null;
+      bgAudio.volume = 0.40;
+
+      function updateMusicUI() {
+        const playing = !bgAudio.paused && Boolean(bgAudio.src);
+        musicBtn.classList.toggle('active', playing);
+        musicLabel.textContent = playing ? 'Musik An' : 'Musik';
+        playPauseBtn.textContent = playing ? 'Pause' : 'Play';
+      }
+
+      function loadAudioSource(src, displayName, autoPlay = true) {
+        if (!src) return;
+        bgAudio.src = src;
+        musicTrackName.textContent = `♫ ${displayName}`;
+        if (autoPlay) {
+          bgAudio.play()
+            .then(() => {
+              updateMusicUI();
+              showToast(`Spielt jetzt: ${displayName}`);
+            })
+            .catch(() => {
+              updateMusicUI();
+              showToast('Audio konnte nicht gestartet werden. Bitte wähle eine lokale .mp3/.m4a-Datei.');
+            });
+        } else {
+          updateMusicUI();
+        }
+      }
+
+      if (DEFAULT_MUSIC_URL) {
+        loadAudioSource(DEFAULT_MUSIC_URL, DEFAULT_MUSIC_URL.split('/').pop(), false);
+        window.addEventListener('pointerdown', () => {
+          if (bgAudio.src && bgAudio.paused) {
+            bgAudio.play().then(updateMusicUI).catch(() => {});
+          }
+        }, { once: true });
+      }
+
+      bgAudio.addEventListener('play', updateMusicUI);
+      bgAudio.addEventListener('pause', updateMusicUI);
+
+      musicBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        musicPopover.classList.toggle('open');
+      });
+
+      musicPopClose.addEventListener('click', () => {
+        musicPopover.classList.remove('open');
+      });
+
+      chooseAudioBtn.addEventListener('click', () => musicFileInput.click());
+
+      musicFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+        currentObjectUrl = URL.createObjectURL(file);
+        loadAudioSource(currentObjectUrl, file.name, true);
+        musicFileInput.value = '';
+      });
+
+      playPauseBtn.addEventListener('click', () => {
+        if (!bgAudio.src) {
+          musicFileInput.click();
+          return;
+        }
+        if (bgAudio.paused) {
+          bgAudio.play().then(updateMusicUI).catch(() => {});
+        } else {
+          bgAudio.pause();
+          updateMusicUI();
+        }
+      });
+
+      loadUrlBtn.addEventListener('click', () => {
+        const url = musicUrlInput.value.trim();
+        if (!url) return;
+        loadAudioSource(url, url.split('/').pop() || 'Musik', true);
+      });
+
+      musicUrlInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') loadUrlBtn.click();
+      });
+
+      musicVolSlider.addEventListener('input', () => {
+        const val = parseFloat(musicVolSlider.value);
+        bgAudio.volume = val;
+        musicVolValue.textContent = `${Math.round(val * 100)}%`;
+      });
+
+      document.addEventListener('pointerdown', (e) => {
+        if (
+          musicPopover.classList.contains('open') &&
+          !musicPopover.contains(e.target) &&
+          !musicBtn.contains(e.target)
+        ) {
+          musicPopover.classList.remove('open');
+        }
+      });
+
+      // ============================================================
+      // 4. REFINED HIGH-END EDITORIAL PARTICLE SPRITES
+      // ============================================================
+      function createGlowSprite(size, innerColor, midColor, outerColor) {
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const g = c.getContext('2d');
+        const half = size / 2;
+        const grad = g.createRadialGradient(half, half, 0, half, half, half);
+        grad.addColorStop(0, innerColor);
+        grad.addColorStop(0.22, midColor);
+        grad.addColorStop(0.58, outerColor);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, size, size);
+        return c;
+      }
+
+      const sprites = {
+        platinum: createGlowSprite(36, 'rgba(255,255,255,1)', 'rgba(225,240,255,0.85)', 'rgba(165,205,255,0.12)'),
+        champagne: createGlowSprite(36, 'rgba(255,253,245,1)', 'rgba(248,228,176,0.86)', 'rgba(220,185,112,0.14)'),
+        gold: createGlowSprite(36, 'rgba(255,250,232,1)', 'rgba(242,202,110,0.88)', 'rgba(205,148,46,0.15)'),
+        frostTeal: createGlowSprite(36, 'rgba(242,255,252,1)', 'rgba(112,216,192,0.78)', 'rgba(38,142,124,0.12)'),
+        glacier: createGlowSprite(36, 'rgba(245,251,255,1)', 'rgba(148,202,255,0.80)', 'rgba(68,136,225,0.12)'),
+        roseGem: createGlowSprite(36, 'rgba(255,242,246,1)', 'rgba(232,118,148,0.82)', 'rgba(175,52,88,0.14)'),
+        fire: createGlowSprite(64, 'rgba(255,255,245,1)', 'rgba(255,195,70,0.95)', 'rgba(255,95,20,0.28)'),
+        topper: createGlowSprite(180, 'rgba(255,255,255,1)', 'rgba(255,232,165,0.92)', 'rgba(245,180,66,0.22)'),
+        snowCool: createGlowSprite(32, 'rgba(255,255,255,1)', 'rgba(232,244,255,0.84)', 'rgba(210,232,255,0.14)'),
+        snowWarm: createGlowSprite(32, 'rgba(255,250,238,0.98)', 'rgba(248,224,172,0.70)', 'rgba(245,211,128,0.12)')
+      };
+
+      // ============================================================
+      // 5. SAMPLE ARTWORK, DEDUP, LOCAL AUTO-SAVE & 1-CLICK GIFT HTML EXPORT
+      // ============================================================
+      function createSampleArtwork(theme, title, seedOffset = 0) {
+        const c = document.createElement('canvas');
+        c.width = 480;
+        c.height = 600;
+        const g = c.getContext('2d');
+
+        const sky = g.createLinearGradient(0, 0, 0, 600);
+        if (theme === 'aurora') {
+          sky.addColorStop(0, '#07142b');
+          sky.addColorStop(0.55, '#0f304a');
+          sky.addColorStop(1, '#091124');
+        } else if (theme === 'hearth') {
+          sky.addColorStop(0, '#1e1018');
+          sky.addColorStop(0.55, '#471e26');
+          sky.addColorStop(1, '#1a0c12');
+        } else if (theme === 'lantern') {
+          sky.addColorStop(0, '#0b1026');
+          sky.addColorStop(0.6, '#1b2447');
+          sky.addColorStop(1, '#0c1020');
+        } else if (theme === 'bokeh') {
+          sky.addColorStop(0, '#181424');
+          sky.addColorStop(0.5, '#2b1e2e');
+          sky.addColorStop(1, '#120e1a');
+        } else if (theme === 'cabin') {
+          sky.addColorStop(0, '#070f26');
+          sky.addColorStop(0.65, '#13274a');
+          sky.addColorStop(1, '#1c2a44');
+        } else if (theme === 'champagne') {
+          sky.addColorStop(0, '#171226');
+          sky.addColorStop(0.55, '#34243b');
+          sky.addColorStop(1, '#140f1d');
+        } else if (theme === 'emerald') {
+          sky.addColorStop(0, '#061a18');
+          sky.addColorStop(0.55, '#0e3630');
+          sky.addColorStop(1, '#061412');
+        } else {
+          sky.addColorStop(0, '#080e24');
+          sky.addColorStop(0.6, '#142042');
+          sky.addColorStop(1, '#0b1022');
+        }
+        g.fillStyle = sky;
+        g.fillRect(0, 0, 480, 600);
+
+        const glow = g.createRadialGradient(240, 260, 10, 240, 260, 240);
+        glow.addColorStop(0, theme === 'hearth' || theme === 'bokeh' || theme === 'champagne'
+          ? 'rgba(255, 198, 122, 0.36)'
+          : 'rgba(245, 211, 128, 0.25)');
+        glow.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = glow;
+        g.fillRect(0, 0, 480, 600);
+
+        if (theme === 'cabin') {
+          g.fillStyle = '#fff5d6';
+          g.beginPath();
+          g.arc(360, 130, 32, 0, Math.PI * 2);
+          g.fill();
+
+          g.fillStyle = '#d7e3fc';
+          g.beginPath();
+          g.moveTo(0, 470);
+          g.quadraticCurveTo(160, 420, 480, 460);
+          g.lineTo(480, 600);
+          g.lineTo(0, 600);
+          g.fill();
+
+          g.fillStyle = '#2a1d1f';
+          g.fillRect(175, 375, 130, 82);
+          g.beginPath();
+          g.moveTo(155, 380);
+          g.lineTo(240, 315);
+          g.lineTo(325, 380);
+          g.closePath();
+          g.fill();
+          g.fillStyle = '#ffd166';
+          g.shadowColor = '#ffb703';
+          g.shadowBlur = 24;
+          g.fillRect(218, 398, 44, 38);
+          g.shadowBlur = 0;
+        } else if (theme === 'aurora' || theme === 'emerald') {
+          const aur = g.createLinearGradient(40, 120, 440, 290);
+          aur.addColorStop(0, 'rgba(46, 196, 182, 0)');
+          aur.addColorStop(0.45, 'rgba(86, 239, 208, 0.45)');
+          aur.addColorStop(0.75, 'rgba(245, 211, 128, 0.28)');
+          aur.addColorStop(1, 'rgba(46, 196, 182, 0)');
+          g.fillStyle = aur;
+          g.beginPath();
+          g.moveTo(0, 240);
+          g.bezierCurveTo(140, 110, 310, 300, 480, 140);
+          g.lineTo(480, 290);
+          g.bezierCurveTo(320, 380, 150, 220, 0, 320);
+          g.fill();
+
+          g.fillStyle = '#07111e';
+          for (let i = 0; i < 6; i++) {
+            const px = 40 + i * 82;
+            const py = 460 + (i % 2) * 18;
+            g.beginPath();
+            g.moveTo(px, py - 110);
+            g.lineTo(px - 42, py + 40);
+            g.lineTo(px + 42, py + 40);
+            g.fill();
+          }
+        } else if (theme === 'hearth') {
+          g.fillStyle = '#f8ead2';
+          g.beginPath();
+          g.roundRect(160, 310, 160, 130, [14, 14, 58, 58]);
+          g.fill();
+          g.strokeStyle = '#f8ead2';
+          g.lineWidth = 14;
+          g.beginPath();
+          g.arc(322, 368, 28, -Math.PI / 2, Math.PI / 2);
+          g.stroke();
+          g.strokeStyle = 'rgba(255, 232, 198, 0.48)';
+          g.lineWidth = 5;
+          g.lineCap = 'round';
+          for (let s = 0; s < 3; s++) {
+            const sx = 205 + s * 35;
+            g.beginPath();
+            g.moveTo(sx, 286);
+            g.bezierCurveTo(sx - 18, 245, sx + 18, 210, sx - 6, 170);
+            g.stroke();
+          }
+        } else if (theme === 'bokeh' || theme === 'champagne') {
+          const colors = ['rgba(245,211,128,0.48)', 'rgba(255,140,165,0.35)', 'rgba(255,244,214,0.42)'];
+          for (let i = 0; i < 28; i++) {
+            const bx = (Math.sin((i + seedOffset) * 9.7) * 0.45 + 0.5) * 480;
+            const by = (Math.cos((i + seedOffset) * 5.3) * 0.4 + 0.48) * 520;
+            const br = 14 + (i % 5) * 12;
+            g.fillStyle = colors[i % colors.length];
+            g.beginPath();
+            g.arc(bx, by, br, 0, Math.PI * 2);
+            g.fill();
+          }
+        } else if (theme === 'lantern') {
+          g.strokeStyle = '#f5d380';
+          g.lineWidth = 3;
+          g.beginPath();
+          g.moveTo(240, 0);
+          g.lineTo(240, 190);
+          g.stroke();
+
+          g.fillStyle = 'rgba(255, 214, 118, 0.9)';
+          g.shadowColor = '#f5b841';
+          g.shadowBlur = 45;
+          g.beginPath();
+          g.roundRect(190, 200, 100, 145, 16);
+          g.fill();
+          g.shadowBlur = 0;
+
+          g.strokeStyle = '#2d1e12';
+          g.lineWidth = 5;
+          g.strokeRect(190, 200, 100, 145);
+        } else {
+          const grad = g.createLinearGradient(90, 140, 360, 260);
+          grad.addColorStop(0, 'rgba(255,255,255,0)');
+          grad.addColorStop(1, 'rgba(255,235,175,0.95)');
+          g.strokeStyle = grad;
+          g.lineWidth = 4;
+          g.beginPath();
+          g.moveTo(90, 140);
+          g.lineTo(360, 260);
+          g.stroke();
+          g.fillStyle = '#fff9e6';
+          g.beginPath();
+          g.arc(360, 260, 7, 0, Math.PI * 2);
+          g.fill();
+        }
+
+        g.fillStyle = 'rgba(255,255,255,0.68)';
+        for (let i = 0; i < 42; i++) {
+          const sx = (((i + seedOffset) * 73) % 460) + 10;
+          const sy = (((i + seedOffset) * 137) % 540) + 10;
+          const sr = (i % 3) * 0.9 + 0.8;
+          g.beginPath();
+          g.arc(sx, sy, sr, 0, Math.PI * 2);
+          g.fill();
+        }
+
+        g.fillStyle = 'rgba(248, 234, 210, 0.78)';
+        g.font = 'italic 22px Georgia, serif';
+        g.textAlign = 'center';
+        g.fillText(title, 240, 548);
+
+        return c.toDataURL('image/png');
+      }
+
+      // ============================================================
+      // 6. 2,800 FINE LUXURY MICRO-PARTICLES TREE + SNOW
+      // ============================================================
+      const TREE_HEIGHT = 440;
+      const TREE_BASE_RADIUS = 176;
+      const PARTICLE_COUNT = 2800;
+      const SNOW_COUNT = 1050;
+
+      const stars = [];
+      const snowMotes = [];
+      const swirlTrails = [];
+      let photoCards = [];
+      let hasUserUploaded = false;
+      const PHOTOS_STORAGE_KEY = 'starlight_tree_photos_lukas_v1';
+
+      function rand(min, max) {
+        return min + Math.random() * (max - min);
+      }
+
+      function clamp01(v) {
+        return v < 0 ? 0 : (v > 1 ? 1 : v);
+      }
+
+      function compressImageToDataUrl(img, maxSide = 1080, quality = 0.84) {
+        const w = img.naturalWidth || img.width || 480;
+        const h = img.naturalHeight || img.height || 600;
+        const scale = Math.min(1, maxSide / Math.max(w, h));
+        const tc = document.createElement('canvas');
+        tc.width = Math.max(1, Math.round(w * scale));
+        tc.height = Math.max(1, Math.round(h * scale));
+        tc.getContext('2d').drawImage(img, 0, 0, tc.width, tc.height);
+        return tc.toDataURL('image/jpeg', quality);
+      }
+
+      function syncPhotoControlsUI() {
+        clearPhotosBtn.classList.toggle('hidden-btn', !hasUserUploaded);
+      }
+
+      function saveUploadedPhotosLocally() {
+        if (!hasUserUploaded) {
+          try { localStorage.removeItem(PHOTOS_STORAGE_KEY); } catch (e) {}
+          return;
+        }
+        try {
+          const compact = photoCards.map(c => ({
+            src: compressImageToDataUrl(c.img, 760, 0.78),
+            caption: c.caption,
+            fileKey: c.fileKey || ''
+          }));
+          localStorage.setItem(PHOTOS_STORAGE_KEY, JSON.stringify(compact));
+        } catch (err) {
+          // LocalStorage full; exportGiftHtml still works
+        }
+      }
+
+      function initStars() {
+        stars.length = 0;
+
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          let tx, ty, tz, chainOrder, colorKey, size;
+
+          if (i < 740) {
+            const frac = i / 740;
+            const t = 0.98 - frac * 0.95;
+            const strandIdx = i % 2;
+            const turns = 6.2;
+            const angle = t * Math.PI * 2 * turns + strandIdx * Math.PI + rand(-0.06, 0.06);
+            const radius = Math.pow(t, 0.92) * TREE_BASE_RADIUS + 3 + rand(-3.5, 3.5);
+
+            ty = -TREE_HEIGHT / 2 + t * TREE_HEIGHT + rand(-3, 3);
+            tx = Math.cos(angle) * radius;
+            tz = Math.sin(angle) * radius;
+            chainOrder = frac * 0.94;
+
+            const r = Math.random();
+            if (r < 0.48) colorKey = 'champagne';
+            else if (r < 0.80) colorKey = 'gold';
+            else colorKey = 'platinum';
+            size = rand(2.4, 5.2);
+          } else if (i < 2460) {
+            const bIdx = i - 740;
+            const tier = bIdx % 8;
+            const tierBaseT = 0.10 + (tier / 7) * 0.87;
+            const localFrac = Math.pow(Math.random(), 0.76);
+            const t = clamp01(tierBaseT - 0.08 * (1 - localFrac));
+            const droop = (1 - localFrac) * 12;
+            const angle = rand(0, Math.PI * 2);
+            const shellBias = Math.random() < 0.80 ? rand(0.68, 1.04) : rand(0.20, 0.68);
+            const radius = (0.10 + t * 0.90) * TREE_BASE_RADIUS * shellBias;
+
+            ty = -TREE_HEIGHT / 2 + t * TREE_HEIGHT + droop + rand(-3.5, 3.5);
+            tx = Math.cos(angle) * radius;
+            tz = Math.sin(angle) * radius;
+            chainOrder = clamp01((1 - t) * 0.94 + rand(-0.03, 0.03));
+
+            const p = Math.random();
+            if (p < 0.34) colorKey = 'platinum';
+            else if (p < 0.56) colorKey = 'champagne';
+            else if (p < 0.74) colorKey = 'glacier';
+            else if (p < 0.88) colorKey = 'frostTeal';
+            else if (p < 0.95) colorKey = 'gold';
+            else colorKey = 'roseGem';
+            size = rand(1.9, 4.8);
+          } else {
+            const rIdx = i - 2460;
+            const angle = (rIdx / 340) * Math.PI * 2 * 3 + rand(-0.22, 0.22);
+            const radius = rand(110, 235);
+            tx = Math.cos(angle) * radius;
+            tz = Math.sin(angle) * radius;
+            ty = TREE_HEIGHT / 2 + 12 + rand(-6, 8);
+            chainOrder = rand(0.02, 0.24);
+
+            const p = Math.random();
+            if (p < 0.44) colorKey = 'platinum';
+            else if (p < 0.74) colorKey = 'glacier';
+            else colorKey = 'champagne';
+            size = rand(1.8, 4.4);
+          }
+
+          const cloudTheta = rand(0, Math.PI * 2);
+          const cloudPhi = Math.acos(rand(-0.88, 0.88));
+          const cloudR = rand(260, 640);
+          const cx = cloudR * Math.sin(cloudPhi) * Math.cos(cloudTheta);
+          const cy = cloudR * Math.cos(cloudPhi) * 0.72;
+          const cz = cloudR * Math.sin(cloudPhi) * Math.sin(cloudTheta);
+
+          stars.push({
+            tx, ty, tz,
+            cx, cy, cz,
+            x: cx, y: cy, z: cz,
+            vx: 0, vy: 0, vz: 0,
+            stiffness: rand(0.055, 0.11),
+            damping: rand(0.75, 0.83),
+            size,
+            colorKey,
+            phase: rand(0, Math.PI * 2),
+            twinkleSpeed: rand(1.8, 4.8),
+            isFlare: Math.random() < 0.06,
+            chainOrder
+          });
+        }
+      }
+
+      function initSnow() {
+        snowMotes.length = 0;
+        for (let i = 0; i < SNOW_COUNT; i++) {
+          const layerRoll = Math.random();
+          const isForeground = layerRoll > 0.76;
+          const isMid = layerRoll > 0.32 && layerRoll <= 0.76;
+
+          snowMotes.push({
+            x: rand(-0.66, 0.66),
+            y: rand(-0.56, 0.56),
+            vy: isForeground ? rand(0.0024, 0.0042) : (isMid ? rand(0.0015, 0.0028) : rand(0.0009, 0.0017)),
+            vxWind: rand(0.00025, 0.0008),
+            swayAmp: isForeground ? rand(0.018, 0.036) : rand(0.008, 0.022),
+            swaySpeed: rand(0.9, 2.2),
+            phase: rand(0, Math.PI * 2),
+            size: isForeground ? rand(4.8, 9.6) : (isMid ? rand(2.5, 4.8) : rand(1.4, 2.6)),
+            alpha: isForeground ? rand(0.38, 0.76) : (isMid ? rand(0.42, 0.82) : rand(0.28, 0.56)),
+            warm: Math.random() < 0.18,
+            isForeground
+          });
+        }
+      }
+
+      function layoutPhotoCards() {
+        const count = photoCards.length;
+        if (!count) return;
+
+        const turns = Math.max(1.8, count * 0.24);
+        const totalAngleSpan = Math.PI * 2 * turns;
+
+        photoCards.forEach((card, idx) => {
+          const stepFrac = count === 1 ? 0.5 : idx / (count - 1);
+          const t = 0.89 - stepFrac * 0.71;
+          const angle = stepFrac * totalAngleSpan + 0.35;
+          const treeR = t * TREE_BASE_RADIUS * 0.99 + 20;
+
+          card.tx = Math.cos(angle) * treeR;
+          card.ty = -TREE_HEIGHT / 2 + t * TREE_HEIGHT;
+          card.tz = Math.sin(angle) * treeR;
+          card.stepFrac = stepFrac;
+
+          const cloudAngle = stepFrac * Math.PI * 2 * 1.7 + 0.35;
+          const cloudR = 245 + (1 - stepFrac) * 110;
+          card.cx = Math.cos(cloudAngle) * cloudR;
+          card.cy = 175 - stepFrac * 350;
+          card.cz = Math.sin(cloudAngle) * cloudR;
+
+          if (card.x === undefined) {
+            card.x = card.tx;
+            card.y = card.ty;
+            card.z = card.tz;
+          }
+        });
+      }
+
+      function addPhotoFromSource(src, caption, replaceSamplesIfNeeded = false, persistAfter = false, fileKey = '') {
+        if (replaceSamplesIfNeeded && !hasUserUploaded) {
+          photoCards = [];
+          hasUserUploaded = true;
+          syncPhotoControlsUI();
+        }
+        // Prevent duplicate uploads of the same file
+        if (fileKey && photoCards.some(c => c.fileKey === fileKey)) {
+          return false;
+        }
+
+        const img = new Image();
+        img.onload = () => {
+          photoCards.push({
+            id: Math.random().toString(36).slice(2),
+            src,
+            img,
+            fileKey,
+            caption: caption || 'Cherished Memory',
+            tx: 0, ty: 0, tz: 0,
+            cx: 0, cy: 0, cz: 0,
+            x: undefined, y: undefined, z: undefined,
+            stiffness: 0.08,
+            swayPhase: rand(0, Math.PI * 2),
+            tilt: rand(-0.13, 0.13),
+            stepFrac: 0,
+            screenRect: null,
+            screenCenter: null,
+            hoverScale: 1
+          });
+          layoutPhotoCards();
+          if (persistAfter) saveUploadedPhotosLocally();
+        };
+        img.src = src;
+        return true;
+      }
+
+      function seedSampleMemories() {
+        const samples = [
+          { theme: 'cabin', title: 'Starlit Eve' },
+          { theme: 'hearth', title: 'Warm Cocoa' },
+          { theme: 'aurora', title: 'Northern Glow' },
+          { theme: 'bokeh', title: 'Golden Lights' },
+          { theme: 'lantern', title: 'Winter Lantern' },
+          { theme: 'wish', title: 'Midnight Wish' },
+          { theme: 'champagne', title: 'Festive Toast' },
+          { theme: 'emerald', title: 'Winter Pines' },
+          { theme: 'cabin', title: 'Snowfall Haven' },
+          { theme: 'bokeh', title: 'Candlelight' },
+          { theme: 'aurora', title: 'Frosty Dawn' },
+          { theme: 'wish', title: 'Starry Promise' }
+        ];
+        samples.forEach((s, i) => {
+          addPhotoFromSource(createSampleArtwork(s.theme, s.title, i * 5), s.title, false, false, '');
+        });
+      }
+
+      function initPhotos() {
+        if (Array.isArray(BAKED_PHOTOS) && BAKED_PHOTOS.length > 0) {
+          hasUserUploaded = true;
+          syncPhotoControlsUI();
+          BAKED_PHOTOS.forEach(item => {
+            addPhotoFromSource(item.src, item.caption || 'Cherished Memory', false, false, item.fileKey || '');
+          });
+          return;
+        }
+
+        try {
+          const savedRaw = localStorage.getItem(PHOTOS_STORAGE_KEY);
+          if (savedRaw) {
+            const parsed = JSON.parse(savedRaw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              hasUserUploaded = true;
+              syncPhotoControlsUI();
+              parsed.forEach(item => {
+                addPhotoFromSource(item.src, item.caption || 'Cherished Memory', false, false, item.fileKey || '');
+              });
+              return;
+            }
+          }
+        } catch (e) {}
+
+        seedSampleMemories();
+      }
+
+      function clearAllUploadedPhotos() {
+        photoCards = [];
+        hasUserUploaded = false;
+        syncPhotoControlsUI();
+        saveGiftBtn.classList.remove('attention');
+        try { localStorage.removeItem(PHOTOS_STORAGE_KEY); } catch (e) {}
+        seedSampleMemories();
+        closeLightbox();
+        showToast('Alle hochgeladenen Fotos gelöscht — du kannst neu hochladen ✨');
+      }
+
+      clearPhotosBtn.addEventListener('click', clearAllUploadedPhotos);
+
+      initStars();
+      initSnow();
+      initPhotos();
+
+      function exportGiftHtml() {
+        if (!photoCards.length) return;
+        showToast('Speichere Fotos in neuer index.html… ✨', 4500);
+
+        const bakedPhotos = photoCards.map(card => ({
+          src: compressImageToDataUrl(card.img, 1080, 0.84),
+          caption: card.caption,
+          fileKey: card.fileKey || ''
+        }));
+
+        const clone = document.documentElement.cloneNode(true);
+
+        const cPrompt = clone.querySelector('#swirlPrompt');
+        if (cPrompt) cPrompt.className = 'swirl-prompt';
+        const cIcon = clone.querySelector('#gestureIconBox');
+        if (cIcon) cIcon.innerHTML = '';
+        const cDesc = clone.querySelector('#swirlDesc');
+        if (cDesc) cDesc.textContent = 'Bitte schwungvoll mit dem Finger vor der Kamera wedeln oder kreisen, damit sich der Baum aus Sternen formt.';
+        const cTrack = clone.querySelector('#swirlBarTrack');
+        if (cTrack) cTrack.className = 'swirl-bar-track';
+        const cFill = clone.querySelector('#swirlBarFill');
+        if (cFill) cFill.style.width = '0%';
+
+        const cToast = clone.querySelector('#toast');
+        if (cToast) { cToast.className = 'toast'; cToast.textContent = ''; }
+
+        const cAudio = clone.querySelector('#bgAudio');
+        if (cAudio) cAudio.removeAttribute('src');
+        const cMusicBtn = clone.querySelector('#musicBtn');
+        if (cMusicBtn) cMusicBtn.className = 'btn';
+        const cMusicLbl = clone.querySelector('#musicLabel');
+        if (cMusicLbl) cMusicLbl.textContent = 'Musik';
+        const cMusicPop = clone.querySelector('#musicPopover');
+        if (cMusicPop) cMusicPop.className = 'music-popover';
+
+        const cDispBtn = clone.querySelector('#dispenseBtn');
+        if (cDispBtn) cDispBtn.className = 'btn';
+        const cDispLbl = clone.querySelector('#dispenseLabel');
+        if (cDispLbl) cDispLbl.textContent = 'Sterne verteilen';
+
+        const cClearBtn = clone.querySelector('#clearPhotosBtn');
+        if (cClearBtn) cClearBtn.className = 'btn icon-only danger hidden-btn';
+
+        const cSaveBtn = clone.querySelector('#saveGiftBtn');
+        if (cSaveBtn) cSaveBtn.className = 'btn';
+
+        const cCamBtn = clone.querySelector('#cameraBtn');
+        if (cCamBtn) cCamBtn.className = 'btn attention';
+        const cCamLbl = clone.querySelector('#cameraLabel');
+        if (cCamLbl) cCamLbl.textContent = 'Kamera aktivieren';
+
+        const cPip = clone.querySelector('#pipPanel');
+        if (cPip) cPip.className = 'pip-panel hidden';
+        const cMeter = clone.querySelector('#pipMeterFill');
+        if (cMeter) cMeter.style.width = '0%';
+
+        const cLb = clone.querySelector('#lightbox');
+        if (cLb) { cLb.className = 'lightbox'; cLb.setAttribute('aria-hidden', 'true'); }
+        const cLbImg = clone.querySelector('#lightboxImg');
+        if (cLbImg) cLbImg.setAttribute('src', '');
+
+        const cScene = clone.querySelector('#scene');
+        if (cScene) { cScene.removeAttribute('width'); cScene.removeAttribute('height'); cScene.className = ''; }
+        const cReticle = clone.querySelector('#reticleLayer');
+        if (cReticle) { cReticle.removeAttribute('width'); cReticle.removeAttribute('height'); }
+
+        const cDed = clone.querySelector('#dedicationText');
+        if (cDed) cDed.textContent = dedicationEl.textContent.trim();
+
+        const inlineScript = clone.querySelector('script:not([src])');
+        if (inlineScript) {
+          const replacement =
+            `/* __BAKED_CONFIG_START__ */\n` +
+            `      const DEFAULT_MUSIC_URL = ${JSON.stringify(DEFAULT_MUSIC_URL)};\n` +
+            `      const BAKED_DEDICATION = ${JSON.stringify(dedicationEl.textContent.trim())};\n` +
+            `      const BAKED_PHOTOS = ${JSON.stringify(bakedPhotos)};\n` +
+            `      /* __BAKED_CONFIG_END__ */`;
+          inlineScript.textContent = inlineScript.textContent.replace(
+            /\/\* __BAKED_CONFIG_START__ \*\/[\s\S]*?\/\* __BAKED_CONFIG_END__ \*\//,
+            () => replacement
+          );
+        }
+
+        const htmlBlob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(htmlBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'index.html';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+        saveGiftBtn.classList.remove('attention');
+        showToast('Fertig! Lade diese neue index.html auf GitHub hoch ✨', 5000);
+      }
+
+      saveGiftBtn.addEventListener('click', exportGiftHtml);
+
+      function handleImageFiles(files) {
+        let added = 0;
+        let skipped = 0;
+        files.forEach(file => {
+          const fileKey = `${file.name}:${file.size}`;
+          if (hasUserUploaded && photoCards.some(c => c.fileKey === fileKey)) {
+            skipped++;
+            return;
+          }
+          added++;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
+            addPhotoFromSource(ev.target.result, cleanName, true, true, fileKey);
+          };
+          reader.readAsDataURL(file);
+        });
+        if (added > 0) {
+          saveGiftBtn.classList.add('attention');
+          showToast(
+            skipped > 0
+              ? `${added} neue Fotos hinzugefügt (${skipped} doppelte übersprungen) ✨`
+              : `${added} ${added === 1 ? 'Foto' : 'Fotos'} hinzugefügt — klicke "Geschenk speichern" ✨`,
+            4600
+          );
+        } else if (skipped > 0) {
+          showToast('Diese Fotos sind bereits auf dem Baum (Duplikate übersprungen).');
+        }
+      }
+
+      window.addEventListener('dragover', (e) => e.preventDefault());
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+        if (!files.length) return;
+
+        const audioFile = files.find(f => f.type.startsWith('audio/') || /\.(mp3|m4a|wav|ogg|aac)$/i.test(f.name));
+        if (audioFile) {
+          if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+          currentObjectUrl = URL.createObjectURL(audioFile);
+          loadAudioSource(currentObjectUrl, audioFile.name, true);
+        }
+
+        const imageFiles = files.filter(f => f.type.startsWith('image/'));
+        if (imageFiles.length) handleImageFiles(imageFiles);
+      });
+
+      // ============================================================
+      // 7. STORY STAGES & DWELL-TO-SELECT INTERACTION STATE
+      // ============================================================
+      const DWELL_DURATION_MS = 1000;
+      const RAISE_Y_THRESHOLD = 0.34;
+
+      const state = {
+        stage: 'awaitTree',     // 'awaitTree' | 'awaitSpark' | 'snowScene' | 'photosRising' | 'ready'
+        targetAssembly: 0,
+        assemblyProgress: 0,
+        assemblyMomentum: 0,
+        snowIntensity: 0,
+        snowStartedAt: 0,
+        raisePromptShown: false,
+        raiseHoldFrames: 0,
+        photosReveal: 0,
+        rotY: 0,
+        targetRotY: 0,
+        pitch: 0.06,
+        targetPitch: 0.06,
+        autoSpinSpeed: 0.0020,
+        dispersion: 0,
+        targetDispersion: 0,
+        isDragging: false,
+        dragMoved: false,
+        lastPointerX: 0,
+        lastPointerY: 0,
+        lastFingerNormX: null,
+        lastFingerNormY: null,
+        hoveredPhotoId: null,
+        dwellTargetKey: null,
+        dwellStartTime: 0,
+        dwellProgress: 0,
+        dwellCooldownUntil: 0,
+        cameraActive: false,
+        handDetected: false,
+        handBaseRotY: 0,
+        handSmoothedX: 0.5,
+        handSmoothedY: 0.5,
+        handPointerX: 0.5,
+        handPointerY: 0.5,
+        handOpenScore: 0.5,
+        lastManualInteraction: 0
+      };
+
+      function spawnSwirlTrailSpark(x, y, count = 2, isFire = false) {
+        for (let k = 0; k < count; k++) {
+          swirlTrails.push({
+            x: x + rand(-8, 8),
+            y: y + rand(-8, 8),
+            vx: rand(isFire ? -2.2 : -0.9, isFire ? 2.2 : 0.9),
+            vy: rand(isFire ? -2.6 : -1.1, isFire ? 1.2 : 0.5),
+            life: 1.0,
+            size: rand(isFire ? 10 : 8, isFire ? 22 : 17),
+            isFire
+          });
+        }
+        while (swirlTrails.length > 120) swirlTrails.shift();
+      }
+
+      function addWhipEnergy(amount, screenX, screenY) {
+        if (state.stage !== 'awaitTree') return;
+        state.targetAssembly = clamp01(state.targetAssembly + amount * 0.72);
+        state.assemblyMomentum = Math.min(0.014, state.assemblyMomentum + amount * 0.038);
+        if (screenX !== undefined && screenY !== undefined) {
+          spawnSwirlTrailSpark(screenX, screenY, 2, false);
+        }
+      }
+
+      function igniteSparklingFire(screenX, screenY) {
+        if (state.stage !== 'awaitSpark') return;
+        state.stage = 'snowScene';
+        state.snowStartedAt = performance.now();
+        state.raisePromptShown = false;
+        state.raiseHoldFrames = 0;
+        spawnSwirlTrailSpark(screenX, screenY, 26, true);
+        swirlPrompt.classList.add('done');
+      }
+
+      function triggerRaiseReveal(screenX, screenY) {
+        if (state.stage !== 'snowScene') return;
+        state.stage = 'photosRising';
+        spawnSwirlTrailSpark(screenX, screenY, 30, false);
+        swirlPrompt.classList.add('done');
+        showToast('Wunderbar! ✨');
+      }
+
+      function setDispersionTarget(val) {
+        if (state.stage !== 'ready') return;
+        state.targetDispersion = Math.max(0, Math.min(1, val));
+        const dispersed = state.targetDispersion > 0.5;
+        dispenseBtn.classList.toggle('active', dispersed);
+        dispenseLabel.textContent = dispersed ? 'Baum formen' : 'Sterne verteilen';
+      }
+
+      dispenseBtn.addEventListener('click', () => {
+        if (state.stage !== 'ready') return;
+        setDispersionTarget(state.targetDispersion > 0.5 ? 0 : 1);
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement === dedicationEl || document.activeElement === musicUrlInput) return;
+        if (lightbox.classList.contains('open')) {
+          if (e.key === 'Escape') closeLightbox();
+          if (e.key === 'ArrowLeft') stepLightbox(-1);
+          if (e.key === 'ArrowRight') stepLightbox(1);
+          return;
+        }
+        if (e.code === 'Space' && state.stage === 'ready') {
+          e.preventDefault();
+          setDispersionTarget(state.targetDispersion > 0.5 ? 0 : 1);
+        } else if (e.key === '1' && state.stage === 'ready') {
+          setDispersionTarget(0);
+        } else if (e.key === '2' && state.stage === 'ready') {
+          setDispersionTarget(1);
+        }
+      });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        state.isDragging = true;
+        state.dragMoved = false;
+        state.lastPointerX = e.clientX;
+        state.lastPointerY = e.clientY;
+        state.lastManualInteraction = performance.now();
+        canvas.classList.add('grabbing');
+        canvas.setPointerCapture(e.pointerId);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+
+        if (state.isDragging) {
+          const dx = e.clientX - state.lastPointerX;
+          const dy = e.clientY - state.lastPointerY;
+          if (Math.abs(dx) > 2 || Math.abs(dy) > 2) state.dragMoved = true;
+
+          if (state.stage !== 'awaitTree') {
+            state.targetRotY += dx * 0.0075;
+            state.targetPitch = Math.max(-0.42, Math.min(0.48, state.targetPitch + dy * 0.0045));
+          }
+          state.lastPointerX = e.clientX;
+          state.lastPointerY = e.clientY;
+          state.lastManualInteraction = performance.now();
+          return;
+        }
+
+        if (state.stage === 'ready') {
+          let hit = null;
+          for (let i = photoCards.length - 1; i >= 0; i--) {
+            const r = photoCards[i].screenRect;
+            if (r && mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
+              hit = photoCards[i].id;
+              break;
+            }
+          }
+          state.hoveredPhotoId = hit;
+          canvas.classList.toggle('hover-photo', Boolean(hit));
+        }
+      });
+
+      canvas.addEventListener('pointerup', (e) => {
+        canvas.classList.remove('grabbing');
+        if (state.stage === 'ready' && !state.dragMoved) {
+          const rect = canvas.getBoundingClientRect();
+          const mx = e.clientX - rect.left;
+          const my = e.clientY - rect.top;
+          for (let i = photoCards.length - 1; i >= 0; i--) {
+            const r = photoCards[i].screenRect;
+            if (r && mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
+              openLightbox(i);
+              break;
+            }
+          }
+        }
+        state.isDragging = false;
+      });
+
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        if (state.stage === 'ready') {
+          setDispersionTarget(state.targetDispersion + e.deltaY * 0.0014);
+        }
+      }, { passive: false });
+
+      uploadBtn.addEventListener('click', () => photoInput.click());
+      photoInput.addEventListener('change', (e) => {
+        const files = Array.from(e.target.files || []).filter(f => f.type.startsWith('image/'));
+        if (files.length) handleImageFiles(files);
+        photoInput.value = '';
+      });
+
+      // ============================================================
+      // 8. LIGHTBOX VIEW & SINGLE-PHOTO REMOVE
+      // ============================================================
+      let currentLightboxIdx = 0;
+
+      function openLightbox(idx) {
+        if (!photoCards.length || state.stage !== 'ready') return;
+        currentLightboxIdx = (idx + photoCards.length) % photoCards.length;
+        const card = photoCards[currentLightboxIdx];
+        lightboxImg.src = card.src;
+        lightboxCaption.textContent = card.caption;
+        lightbox.classList.add('open');
+        lightbox.setAttribute('aria-hidden', 'false');
+        state.dwellTargetKey = null;
+        state.dwellProgress = 0;
+        state.dwellCooldownUntil = performance.now() + 700;
+      }
+
+      function closeLightbox() {
+        lightbox.classList.remove('open');
+        lightbox.setAttribute('aria-hidden', 'true');
+        lightboxClose.classList.remove('dwell-hover');
+        lightboxPrev.classList.remove('dwell-hover');
+        lightboxNext.classList.remove('dwell-hover');
+        state.dwellTargetKey = null;
+        state.dwellProgress = 0;
+        state.dwellCooldownUntil = performance.now() + 800;
+      }
+
+      function stepLightbox(dir) {
+        if (!photoCards.length) return;
+        openLightbox(currentLightboxIdx + dir);
+      }
+
+      lightboxDelete.addEventListener('click', () => {
+        if (!photoCards.length) return;
+        photoCards.splice(currentLightboxIdx, 1);
+        if (photoCards.length === 0) {
+          clearAllUploadedPhotos();
+          return;
+        }
+        layoutPhotoCards();
+        saveUploadedPhotosLocally();
+        saveGiftBtn.classList.add('attention');
+        openLightbox(currentLightboxIdx % photoCards.length);
+        showToast('Foto entfernt ✨');
+      });
+
+      lightboxClose.addEventListener('click', closeLightbox);
+      lightboxPrev.addEventListener('click', () => stepLightbox(-1));
+      lightboxNext.addEventListener('click', () => stepLightbox(1));
+      lightbox.addEventListener('click', (e) => {
+        if (e.target === lightbox) closeLightbox();
+      });
+
+      // ============================================================
+      // 9. MEDIAPIPE HANDS (RAISE HAND HIGH + 1s DWELL)
+      // ============================================================
+      let handsInstance = null;
+      let mediaStream = null;
+      let handLoopActive = false;
+      let isSendingFrame = false;
+
+      const HAND_CONNECTIONS = [
+        [0,1],[1,2],[2,3],[3,4],
+        [0,5],[5,6],[6,7],[7,8],
+        [5,9],[9,10],[10,11],[11,12],
+        [9,13],[13,14],[14,15],[15,16],
+        [13,17],[17,18],[18,19],[19,20],[0,17]
+      ];
+
+      const FINGER_JOINTS = [
+        [5, 6, 8],
+        [9, 10, 12],
+        [13, 14, 16],
+        [17, 18, 20]
+      ];
+
+      function analyzeHandGesture(landmarks) {
+        const aspect = (webcamVideo.videoWidth || 320) / (webcamVideo.videoHeight || 240);
+        const pt = (idx) => ({
+          x: landmarks[idx].x * aspect,
+          y: landmarks[idx].y
+        });
+        const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+        const wrist = pt(0);
+        const fingerScores = [];
+        const fingerStates = [];
+
+        for (const [mcpIdx, pipIdx, tipIdx] of FINGER_JOINTS) {
+          const mcp = pt(mcpIdx);
+          const pip = pt(pipIdx);
+          const tip = pt(tipIdx);
+
+          const dTip = dist(wrist, tip);
+          const dPip = dist(wrist, pip);
+
+          const v1x = pip.x - mcp.x;
+          const v1y = pip.y - mcp.y;
+          const v2x = tip.x - pip.x;
+          const v2y = tip.y - pip.y;
+          const len1 = Math.hypot(v1x, v1y) || 0.001;
+          const len2 = Math.hypot(v2x, v2y) || 0.001;
+          const cosAngle = (v1x * v2x + v1y * v2y) / (len1 * len2);
+
+          const ratioScore = clamp01(((dTip / Math.max(0.01, dPip)) - 0.92) / 0.32);
+          const angleScore = clamp01((cosAngle - 0.05) / 0.65);
+          const score = 0.55 * ratioScore + 0.45 * angleScore;
+
+          fingerScores.push(score);
+          fingerStates.push(score > 0.52);
+        }
+
+        const thumbTip = pt(4);
+        const thumbIp = pt(3);
+        const indexTip = pt(8);
+        const middleTip = pt(12);
+        const indexMcp = pt(5);
+        const middleMcp = pt(9);
+        const pinkyMcp = pt(17);
+        const palmSpan = Math.max(0.02, dist(indexMcp, pinkyMcp));
+
+        const pinchRatio = dist(thumbTip, indexTip) / palmSpan;
+        const sparkClusterRatio = (dist(thumbTip, indexTip) + dist(thumbTip, middleTip) + dist(indexTip, middleTip)) / (3 * palmSpan);
+        const isSparkGesture = pinchRatio < 0.40 || sparkClusterRatio < 0.48;
+
+        const thumbSpread = Math.min(dist(thumbTip, indexMcp), dist(thumbTip, middleMcp)) / palmSpan;
+        const thumbOutFromIp = dist(thumbTip, pinkyMcp) > dist(thumbIp, pinkyMcp);
+        const thumbScore = clamp01((thumbSpread - 0.35) / 0.55) * (thumbOutFromIp ? 1 : 0.45);
+        const thumbExtended = thumbScore > 0.5;
+
+        const extendedCount = fingerStates.filter(Boolean).length + (thumbExtended ? 1 : 0);
+        const otherExtendedCount = (fingerStates[1] ? 1 : 0) + (fingerStates[2] ? 1 : 0) + (fingerStates[3] ? 1 : 0);
+        const sumFour = fingerScores[0] + fingerScores[1] + fingerScores[2] + fingerScores[3];
+        const rawOpenness = clamp01((sumFour + thumbScore * 0.65) / 4.65);
+
+        return {
+          rawOpenness,
+          extendedCount,
+          isSparkGesture,
+          otherExtendedCount,
+          indexScore: fingerScores[0],
+          tipExtendedMap: {
+            4: thumbExtended,
+            8: fingerStates[0],
+            12: fingerStates[1],
+            16: fingerStates[2],
+            20: fingerStates[3]
+          }
+        };
+      }
+
+      function drawHandSkeleton(landmarks, tipExtendedMap, highlightBlue) {
+        const w = handOverlay.width;
+        const h = handOverlay.height;
+        handCtx.save();
+        handCtx.clearRect(0, 0, w, h);
+
+        handCtx.translate(w, 0);
+        handCtx.scale(-1, 1);
+        handCtx.drawImage(webcamVideo, 0, 0, w, h);
+        handCtx.restore();
+
+        handCtx.fillStyle = 'rgba(4, 8, 22, 0.28)';
+        handCtx.fillRect(0, 0, w, h);
+
+        if (state.stage === 'snowScene' && state.raisePromptShown) {
+          const lineY = RAISE_Y_THRESHOLD * h;
+          handCtx.save();
+          handCtx.setLineDash([5, 4]);
+          handCtx.strokeStyle = 'rgba(245, 216, 140, 0.85)';
+          handCtx.lineWidth = 1.6;
+          handCtx.beginPath();
+          handCtx.moveTo(0, lineY);
+          handCtx.lineTo(w, lineY);
+          handCtx.stroke();
+          handCtx.fillStyle = '#f5d88c';
+          handCtx.font = '600 11px Quicksand, sans-serif';
+          handCtx.fillText('↑ Hand hier hoch', 8, lineY - 6);
+          handCtx.restore();
+        }
+
+        if (!landmarks) return;
+
+        handCtx.strokeStyle = highlightBlue ? '#7dd3fc' : 'rgba(245, 216, 140, 0.85)';
+        handCtx.lineWidth = 2;
+        HAND_CONNECTIONS.forEach(([i, j]) => {
+          const p1 = landmarks[i];
+          const p2 = landmarks[j];
+          handCtx.beginPath();
+          handCtx.moveTo((1 - p1.x) * w, p1.y * h);
+          handCtx.lineTo((1 - p2.x) * w, p2.y * h);
+          handCtx.stroke();
+        });
+
+        landmarks.forEach((p, idx) => {
+          const isTip = idx === 4 || idx === 8 || idx === 12 || idx === 16 || idx === 20;
+          if (idx === 8) {
+            handCtx.fillStyle = '#38bdf8';
+          } else if (isTip && tipExtendedMap) {
+            handCtx.fillStyle = tipExtendedMap[idx] ? '#4ade80' : '#ff6b8b';
+          } else {
+            handCtx.fillStyle = '#f5d88c';
+          }
+          handCtx.beginPath();
+          handCtx.arc((1 - p.x) * w, p.y * h, isTip ? 4.2 : 2.1, 0, Math.PI * 2);
+          handCtx.fill();
+        });
+      }
+
+      function onHandResults(results) {
+        pipDot.classList.remove('loading');
+
+        const landmarks = results.multiHandLandmarks && results.multiHandLandmarks[0];
+        if (!landmarks) {
+          drawHandSkeleton(null, null, false);
+          if (state.handDetected) {
+            state.handDetected = false;
+            state.lastFingerNormX = null;
+            state.lastFingerNormY = null;
+            state.raiseHoldFrames = 0;
+            state.dwellTargetKey = null;
+            state.dwellProgress = 0;
+            pipGestureBadge.textContent = 'Hand zeigen…';
+          }
+          return;
+        }
+
+        const analysis = analyzeHandGesture(landmarks);
+        const isSparkNow = state.stage === 'awaitSpark' && analysis.isSparkGesture;
+        drawHandSkeleton(landmarks, analysis.tipExtendedMap, isSparkNow);
+
+        state.handOpenScore += (analysis.rawOpenness - state.handOpenScore) * 0.42;
+        pipMeterFill.style.width = `${Math.round(state.handOpenScore * 100)}%`;
+
+        const fingerX = 1 - landmarks[8].x;
+        const fingerY = landmarks[8].y;
+        state.handPointerX += (fingerX - state.handPointerX) * 0.42;
+        state.handPointerY += (fingerY - state.handPointerY) * 0.42;
+
+        if (state.stage === 'awaitTree') {
+          if (state.lastFingerNormX !== null) {
+            const dx = fingerX - state.lastFingerNormX;
+            const dy = fingerY - state.lastFingerNormY;
+            const dNorm = Math.hypot(dx, dy);
+            if (dNorm > 0.004 && dNorm < 0.65) {
+              addWhipEnergy(dNorm * 0.36, state.handPointerX * width, state.handPointerY * height);
+              state.targetRotY += dx * 2.4;
+            }
+          }
+          state.lastFingerNormX = fingerX;
+          state.lastFingerNormY = fingerY;
+          state.handDetected = true;
+          pipGestureBadge.textContent = `${Math.round(state.assemblyProgress * 100)}%`;
+          return;
+        }
+
+        const palmPts = [landmarks[0], landmarks[5], landmarks[9], landmarks[13], landmarks[17]];
+        const palmX = palmPts.reduce((s, p) => s + p.x, 0) / palmPts.length;
+        const palmY = palmPts.reduce((s, p) => s + p.y, 0) / palmPts.length;
+        const mirroredX = 1 - palmX;
+
+        if (!state.handDetected) {
+          state.handDetected = true;
+          state.handSmoothedX = mirroredX;
+          state.handSmoothedY = palmY;
+          state.handBaseRotY = state.targetRotY - (mirroredX - 0.5) * 4.4;
+        } else if (!isSparkNow && state.dwellProgress < 0.15) {
+          state.handSmoothedX += (mirroredX - state.handSmoothedX) * 0.24;
+          state.handSmoothedY += (palmY - state.handSmoothedY) * 0.24;
+          state.targetRotY = state.handBaseRotY + (state.handSmoothedX - 0.5) * 4.4;
+          state.targetPitch = Math.max(-0.38, Math.min(0.45, (state.handSmoothedY - 0.5) * 0.95 + 0.06));
+        }
+
+        if (state.stage === 'awaitSpark') {
+          if (analysis.isSparkGesture) {
+            igniteSparklingFire(state.handPointerX * width, state.handPointerY * height);
+            pipGestureBadge.textContent = 'Funkenfeuer! 🔥❄️';
+          } else {
+            pipGestureBadge.textContent = 'Fingerspitzen zusammenlegen…';
+          }
+          return;
+        }
+
+        if (state.stage === 'snowScene') {
+          const highestTipY = Math.min(landmarks[8].y, landmarks[12].y, landmarks[16].y);
+          const isHandRaisedHigh = palmY < RAISE_Y_THRESHOLD || highestTipY < 0.22;
+
+          if (isHandRaisedHigh) {
+            state.raiseHoldFrames++;
+            pipGestureBadge.textContent = 'Super, noch kurz halten… ✨';
+            if (state.raiseHoldFrames >= 5) {
+              triggerRaiseReveal(state.handPointerX * width, state.handPointerY * height);
+            }
+          } else {
+            state.raiseHoldFrames = 0;
+            pipGestureBadge.textContent = 'Hand hochheben ↑';
+          }
+          return;
+        }
+
+        if (state.stage === 'photosRising') {
+          pipGestureBadge.textContent = 'Fotos erscheinen… ✨';
+          return;
+        }
+
+        if (state.dwellProgress < 0.08) {
+          if (analysis.otherExtendedCount === 0 && analysis.indexScore < 0.45) {
+            if (lightbox.classList.contains('open')) closeLightbox();
+            setDispersionTarget(0);
+            pipGestureBadge.textContent = 'Faust • Baum 🎄';
+          } else if (analysis.extendedCount >= 4 || state.handOpenScore > 0.65) {
+            if (lightbox.classList.contains('open')) closeLightbox();
+            setDispersionTarget(1);
+            pipGestureBadge.textContent = 'Offen • Verteilen ✨';
+          } else {
+            pipGestureBadge.textContent = 'Finger 1 Sek. auf Foto halten';
+          }
+        } else {
+          pipGestureBadge.textContent = `Foto öffnen… ${Math.round(state.dwellProgress * 100)}%`;
+        }
+      }
+
+      async function processWebcamFrame() {
+        if (!handLoopActive || !state.cameraActive) return;
+        if (webcamVideo.readyState >= 2 && handsInstance && !isSendingFrame) {
+          isSendingFrame = true;
+          try {
+            await handsInstance.send({ image: webcamVideo });
+          } catch (err) {
+            // Ignore transient frame errors
+          } finally {
+            isSendingFrame = false;
+          }
+        }
+        if (handLoopActive) {
+          requestAnimationFrame(processWebcamFrame);
+        }
+      }
+
+      async function startCamera() {
+        if (typeof Hands === 'undefined') {
+          showToast('Hand-Tracker nicht geladen.');
+          return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('Kamera benötigt https:// oder localhost.');
+          return;
+        }
+
+        try {
+          pipPanel.classList.remove('hidden');
+          pipDot.classList.add('loading');
+          pipGestureBadge.textContent = 'Starte Kamera…';
+
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            video: { width: { ideal: 320 }, height: { ideal: 240 }, facingMode: 'user' },
+            audio: false
+          });
+          webcamVideo.srcObject = mediaStream;
+          await webcamVideo.play();
+
+          if (!handsInstance) {
+            pipGestureBadge.textContent = 'Lade Tracker…';
+            handsInstance = new Hands({
+              locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+            });
+            handsInstance.setOptions({
+              maxNumHands: 1,
+              modelComplexity: 1,
+              minDetectionConfidence: 0.55,
+              minTrackingConfidence: 0.52
+            });
+            handsInstance.onResults(onHandResults);
+          }
+
+          state.cameraActive = true;
+          handLoopActive = true;
+          cameraBtn.classList.remove('attention');
+          cameraBtn.classList.add('active');
+          cameraLabel.textContent = 'Kamera An';
+          pipGestureBadge.textContent = 'Hand zeigen…';
+          processWebcamFrame();
+        } catch (err) {
+          stopCamera();
+          showToast('Kamera nicht verfügbar.');
+        }
+      }
+
+      function stopCamera() {
+        handLoopActive = false;
+        state.cameraActive = false;
+        state.handDetected = false;
+        state.lastFingerNormX = null;
+        state.lastFingerNormY = null;
+        state.raiseHoldFrames = 0;
+        state.dwellTargetKey = null;
+        state.dwellProgress = 0;
+        if (mediaStream) {
+          mediaStream.getTracks().forEach(t => t.stop());
+          mediaStream = null;
+        }
+        webcamVideo.srcObject = null;
+        pipPanel.classList.add('hidden');
+        pipMeterFill.style.width = '0%';
+        cameraBtn.classList.remove('active');
+        cameraLabel.textContent = 'Kamera aktivieren';
+      }
+
+      cameraBtn.addEventListener('click', () => {
+        if (state.cameraActive) stopCamera();
+        else startCamera();
+      });
+      pipCloseBtn.addEventListener('click', stopCamera);
+
+      // ============================================================
+      // 10. 1-SECOND FINGERTIP DWELL HIT-TESTING & RETICLE
+      // ============================================================
+      function hitTestRect(rect, x, y, pad = 14) {
+        return rect && x >= rect.left - pad && x <= rect.right + pad && y >= rect.top - pad && y <= rect.bottom + pad;
+      }
+
+      function updateFingertipDwell(now) {
+        rCtx.clearRect(0, 0, width, height);
+
+        if (!state.cameraActive || !state.handDetected) {
+          state.dwellTargetKey = null;
+          state.dwellProgress = 0;
+          return;
+        }
+
+        const fx = state.handPointerX * width;
+        const fy = state.handPointerY * height;
+        let hitKey = null;
+        let hitPhotoIdx = -1;
+
+        lightboxClose.classList.remove('dwell-hover');
+        lightboxPrev.classList.remove('dwell-hover');
+        lightboxNext.classList.remove('dwell-hover');
+
+        if (state.stage === 'ready' && now >= state.dwellCooldownUntil) {
+          if (lightbox.classList.contains('open')) {
+            if (hitTestRect(lightboxClose.getBoundingClientRect(), fx, fy, 18)) {
+              hitKey = 'lb-close';
+              lightboxClose.classList.add('dwell-hover');
+            } else if (hitTestRect(lightboxPrev.getBoundingClientRect(), fx, fy, 18)) {
+              hitKey = 'lb-prev';
+              lightboxPrev.classList.add('dwell-hover');
+            } else if (hitTestRect(lightboxNext.getBoundingClientRect(), fx, fy, 18)) {
+              hitKey = 'lb-next';
+              lightboxNext.classList.add('dwell-hover');
+            }
+          } else {
+            let bestDepth = Infinity;
+            for (let i = 0; i < photoCards.length; i++) {
+              const r = photoCards[i].screenRect;
+              const sc = photoCards[i].screenCenter;
+              if (!r || !sc) continue;
+              if (fx >= r.x - 16 && fx <= r.x + r.w + 16 && fy >= r.y - 16 && fy <= r.y + r.h + 16) {
+                if (sc.depth < bestDepth) {
+                  bestDepth = sc.depth;
+                  hitKey = photoCards[i].id;
+                  hitPhotoIdx = i;
+                }
+              }
+            }
+          }
+        }
+
+        if (hitKey) {
+          if (state.dwellTargetKey !== hitKey) {
+            state.dwellTargetKey = hitKey;
+            state.dwellStartTime = now;
+            state.dwellProgress = 0;
+          } else {
+            state.dwellProgress = Math.min(1, (now - state.dwellStartTime) / DWELL_DURATION_MS);
+            if (state.dwellProgress >= 1) {
+              if (hitKey === 'lb-close') closeLightbox();
+              else if (hitKey === 'lb-prev') stepLightbox(-1);
+              else if (hitKey === 'lb-next') stepLightbox(1);
+              else if (hitPhotoIdx >= 0) openLightbox(hitPhotoIdx);
+            }
+          }
+        } else {
+          state.dwellTargetKey = null;
+          state.dwellProgress = 0;
+        }
+
+        const ringR = hitKey ? 20 : 13;
+        rCtx.save();
+        rCtx.strokeStyle = hitKey ? 'rgba(245, 216, 140, 0.50)' : 'rgba(245, 216, 140, 0.68)';
+        rCtx.lineWidth = 1.8;
+        rCtx.beginPath();
+        rCtx.arc(fx, fy, ringR, 0, Math.PI * 2);
+        rCtx.stroke();
+
+        if (state.dwellProgress > 0) {
+          rCtx.strokeStyle = '#fff5d1';
+          rCtx.lineWidth = 3.5;
+          rCtx.lineCap = 'round';
+          rCtx.shadowColor = 'rgba(245, 216, 140, 0.9)';
+          rCtx.shadowBlur = 10;
+          rCtx.beginPath();
+          rCtx.arc(fx, fy, ringR, -Math.PI / 2, -Math.PI / 2 + state.dwellProgress * Math.PI * 2);
+          rCtx.stroke();
+        }
+
+        rCtx.shadowBlur = 0;
+        rCtx.fillStyle = hitKey ? '#fff8e1' : '#f5d88c';
+        rCtx.beginPath();
+        rCtx.arc(fx, fy, 3.6, 0, Math.PI * 2);
+        rCtx.fill();
+        rCtx.restore();
+      }
+
+      // ============================================================
+      // 11. 3D PROJECTION & RENDERING LOOP
+      // ============================================================
+      function project3D(x, y, z, cosY, sinY, cosX, sinX, fov, viewDist) {
+        const rx = x * cosY - z * sinY;
+        const rz1 = x * sinY + z * cosY;
+
+        const ry = y * cosX - rz1 * sinX;
+        const rz = y * sinX + rz1 * cosX;
+
+        const depth = viewDist + rz;
+        if (depth < 40) return null;
+
+        const scale = fov / depth;
+        return {
+          sx: width * 0.5 + rx * scale,
+          sy: height * 0.50 + ry * scale,
+          scale,
+          depth
+        };
+      }
+
+      function drawFlare(x, y, radius, alpha, color = '#fff7df') {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+
+        for (let i = 0; i < 2; i++) {
+          ctx.beginPath();
+          ctx.moveTo(0, -radius);
+          ctx.quadraticCurveTo(radius * 0.10, -radius * 0.10, radius, 0);
+          ctx.quadraticCurveTo(radius * 0.10, radius * 0.10, 0, radius);
+          ctx.quadraticCurveTo(-radius * 0.10, radius * 0.10, -radius, 0);
+          ctx.quadraticCurveTo(-radius * 0.10, -radius * 0.10, 0, -radius);
+          ctx.fill();
+          ctx.rotate(Math.PI / 4);
+          radius *= 0.55;
+        }
+        ctx.restore();
+      }
+
+      function drawLakeTreeReflection(prog, disp, timeSec) {
+        if (prog < 0.08 || disp > 0.7) return;
+        const alpha = prog * (1 - disp) * 0.34;
+        const baseY = height * 0.50 + (TREE_HEIGHT * 0.50) * (Math.min(width, height) * 0.92 / 680);
+        const cx = width * 0.5;
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 18; i++) {
+          const ry = baseY + 14 + i * 7.5;
+          if (ry > height) break;
+          const frac = i / 18;
+          const rw = (110 * (1 - frac * 0.72)) * (0.85 + 0.15 * Math.sin(timeSec * 2 + i));
+          const offsetX = Math.sin(timeSec * 1.8 + i * 0.8) * (4 + frac * 6);
+
+          ctx.fillStyle = i % 3 === 0
+            ? `rgba(145, 212, 255, ${alpha * (1 - frac) * 0.75})`
+            : `rgba(245, 216, 140, ${alpha * (1 - frac)})`;
+          ctx.fillRect(cx - rw * 0.5 + offsetX, ry, rw, 2.2);
+        }
+        ctx.restore();
+      }
+
+      function drawSpiralWeaveTrail(prog, cosY, sinY, cosX, sinX, fov, viewDist) {
+        if (state.stage !== 'awaitTree' || prog <= 0.01) return;
+
+        const steps = 34;
+        const span = 0.28;
+        const startProg = Math.max(0, prog - span);
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineCap = 'round';
+
+        let prev = null;
+        for (let i = 0; i <= steps; i++) {
+          const u = i / steps;
+          const pVal = startProg + u * (prog - startProg);
+          const t = 0.98 - pVal * 0.95;
+          const ang = t * Math.PI * 2 * 6.2;
+          const rad = Math.pow(t, 0.92) * TREE_BASE_RADIUS;
+          const x = Math.cos(ang) * rad;
+          const z = Math.sin(ang) * rad;
+          const y = -TREE_HEIGHT / 2 + t * TREE_HEIGHT;
+          const pt = project3D(x, y, z, cosY, sinY, cosX, sinX, fov, viewDist);
+
+          if (pt && prev) {
+            ctx.strokeStyle = `rgba(247, 224, 152, ${u * 0.65})`;
+            ctx.lineWidth = Math.max(1.2, (1.5 + u * 3.8) * pt.scale);
+            ctx.beginPath();
+            ctx.moveTo(prev.sx, prev.sy);
+            ctx.lineTo(pt.sx, pt.sy);
+            ctx.stroke();
+          }
+          prev = pt;
+        }
+        ctx.restore();
+      }
+
+      function drawRoundedRectPath(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      function drawPhotoCard(card, proj, timeSec, revealAlpha) {
+        if (revealAlpha <= 0.02) return;
+        const isTargeted = state.stage === 'ready' && (
+          state.hoveredPhotoId === card.id ||
+          state.dwellTargetKey === card.id
+        );
+        card.hoverScale += ((isTargeted ? 1.18 : 1.0) - card.hoverScale) * 0.16;
+
+        const densityScale = Math.max(54, 72 - photoCards.length * 0.8);
+        const baseCardSize = (densityScale + state.dispersion * 22) * 0.80 * proj.scale * card.hoverScale * (0.65 + 0.35 * revealAlpha);
+        const aspect = card.img.height ? (card.img.width / card.img.height) : 0.8;
+        const imgW = aspect >= 1 ? baseCardSize : baseCardSize * aspect;
+        const imgH = aspect >= 1 ? baseCardSize / aspect : baseCardSize;
+
+        const pad = Math.max(3.2, baseCardSize * 0.09);
+        const bottomExtra = Math.max(9, baseCardSize * 0.19);
+        const frameW = imgW + pad * 2;
+        const frameH = imgH + pad + bottomExtra;
+
+        const floatY = Math.sin(timeSec * 1.4 + card.swayPhase) * 2.4 * proj.scale;
+        const cx = proj.sx;
+        const cy = proj.sy + floatY;
+        const fx = -frameW / 2;
+        const fy = -frameH / 2;
+
+        card.screenRect = { x: cx - frameW / 2, y: cy - frameH / 2, w: frameW, h: frameH };
+        card.screenCenter = { x: cx, y: cy, depth: proj.depth };
+
+        const depthAlpha = Math.max(0.32, Math.min(1, 1.28 - (proj.depth - 520) / 900));
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = depthAlpha * revealAlpha;
+        ctx.translate(cx, cy);
+        ctx.rotate(card.tilt * (1 - state.dispersion * 0.4));
+
+        ctx.shadowColor = isTargeted ? 'rgba(255, 236, 175, 0.95)' : 'rgba(180, 218, 255, 0.32)';
+        ctx.shadowBlur = isTargeted ? 26 : 12;
+
+        const radius = Math.max(3, 5 * proj.scale);
+        const frameGrad = ctx.createLinearGradient(fx, fy, fx + frameW, fy + frameH);
+        frameGrad.addColorStop(0, '#f8f5ef');
+        frameGrad.addColorStop(1, '#e6dfd3');
+        ctx.fillStyle = frameGrad;
+        drawRoundedRectPath(fx, fy, frameW, frameH, radius);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+
+        ctx.strokeStyle = isTargeted ? 'rgba(255, 224, 132, 0.98)' : 'rgba(245, 216, 140, 0.55)';
+        ctx.lineWidth = Math.max(0.9, (isTargeted ? 2.2 : 1.0) * proj.scale);
+        ctx.stroke();
+
+        ctx.save();
+        drawRoundedRectPath(fx + pad, fy + pad, imgW, imgH, Math.max(1.5, radius * 0.45));
+        ctx.clip();
+        ctx.drawImage(card.img, fx + pad, fy + pad, imgW, imgH);
+        ctx.restore();
+
+        if (frameW > 34 && card.caption) {
+          ctx.fillStyle = 'rgba(28, 34, 52, 0.88)';
+          const fontSize = Math.max(7.5, Math.min(11.5, frameW * 0.125));
+          ctx.font = `700 ${fontSize.toFixed(1)}px "Caveat", cursive`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const maxChars = Math.max(7, Math.floor(frameW / (fontSize * 0.48)));
+          const label = card.caption.length > maxChars
+            ? card.caption.slice(0, maxChars - 1) + '…'
+            : card.caption;
+          ctx.fillText(label, 0, fy + pad + imgH + (bottomExtra * 0.5));
+        }
+
+        ctx.restore();
+      }
+
+      function drawSwirlTrails(dt) {
+        if (!swirlTrails.length) return;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = swirlTrails.length - 1; i >= 0; i--) {
+          const sp = swirlTrails[i];
+          sp.x += sp.vx * (dt * 60);
+          sp.y += sp.vy * (dt * 60);
+          if (sp.isFire) sp.vy -= 0.05 * (dt * 60);
+          sp.life -= dt * (sp.isFire ? 0.92 : 1.35);
+          if (sp.life <= 0) {
+            swirlTrails.splice(i, 1);
+            continue;
+          }
+          ctx.globalAlpha = sp.life * 0.9;
+          const r = sp.size * sp.life;
+          ctx.drawImage(sp.isFire ? sprites.fire : sprites.gold, sp.x - r, sp.y - r, r * 2, r * 2);
+        }
+        ctx.restore();
+      }
+
+      function drawSnowLayer(foregroundOnly, dt, timeSec) {
+        if (state.snowIntensity <= 0.005) return;
+
+        const cadencePulse = 1.0 + 0.42 * Math.sin(timeSec * 2.15);
+        const breezeWave = Math.sin(timeSec * 0.95) * 0.0012 + Math.sin(timeSec * 2.15) * 0.0005;
+
+        ctx.save();
+        for (let i = 0; i < snowMotes.length; i++) {
+          const m = snowMotes[i];
+          if (m.isForeground !== foregroundOnly) continue;
+
+          const waveAtY = Math.sin(timeSec * 1.4 + m.y * 4.2) * 0.00055;
+          m.y += m.vy * cadencePulse * (dt * 60);
+          m.x += (m.vxWind + breezeWave + waveAtY) * (dt * 60);
+
+          if (m.y > 0.56) {
+            m.y = -0.56;
+            m.x = rand(-0.66, 0.66);
+          }
+          if (m.x > 0.66) m.x = -0.66;
+          if (m.x < -0.66) m.x = 0.66;
+
+          const sx = (0.5 + m.x + Math.sin(timeSec * m.swaySpeed + m.phase) * m.swayAmp) * width;
+          const sy = (0.5 + m.y) * height;
+          const shimmer = 0.84 + 0.16 * Math.sin(timeSec * 3.0 + m.phase);
+          const r = m.size * shimmer;
+
+          ctx.globalAlpha = m.alpha * state.snowIntensity * shimmer;
+          ctx.drawImage(m.warm ? sprites.snowWarm : sprites.snowCool, sx - r, sy - r, r * 2, r * 2);
+        }
+        ctx.restore();
+      }
+
+      let lastTime = performance.now();
+
+      function animate(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        const timeSec = now * 0.001;
+
+        ctx.drawImage(bgCanvas, 0, 0, width, height);
+
+        const aurPulse = 0.04 + 0.03 * Math.sin(timeSec * 0.65);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const aurShimmer = ctx.createRadialGradient(width * 0.24, height * 0.18, 10, width * 0.24, height * 0.18, width * 0.28);
+        aurShimmer.addColorStop(0, `rgba(64, 224, 185, ${aurPulse})`);
+        aurShimmer.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = aurShimmer;
+        ctx.fillRect(0, 0, width, height * 0.55);
+        ctx.restore();
+
+        if (state.stage === 'awaitTree') {
+          if (state.assemblyMomentum > 0.0001) {
+            state.targetAssembly = clamp01(state.targetAssembly + state.assemblyMomentum * (dt * 60));
+            state.assemblyMomentum *= Math.pow(0.90, dt * 60);
+          }
+          state.assemblyProgress += (state.targetAssembly - state.assemblyProgress) * 0.09;
+          swirlBarFill.style.width = `${Math.round(state.assemblyProgress * 100)}%`;
+
+          if (state.assemblyProgress >= 0.992) {
+            state.assemblyProgress = 1;
+            state.targetAssembly = 1;
+            state.stage = 'awaitSpark';
+            swirlBarFill.style.width = '100%';
+            swirlBarTrack.classList.add('hidden-bar');
+            gestureIconBox.innerHTML = GESTURE_ICONS.spark;
+            swirlDesc.textContent =
+              'Lege nun deine Fingerspitzen wie ein funkelndes Feuer zusammen, damit es schneit ✨';
+          }
+        } else if (state.stage === 'snowScene') {
+          state.snowIntensity = Math.min(1, state.snowIntensity + dt * 0.52);
+          const snowElapsed = (now - state.snowStartedAt) * 0.001;
+          if (!state.raisePromptShown && snowElapsed > 2.2) {
+            state.raisePromptShown = true;
+            gestureIconBox.innerHTML = GESTURE_ICONS.raise;
+            swirlDesc.textContent =
+              'Hebe jetzt deine Hand hoch in die Luft, damit die Erinnerungsfotos erscheinen ✨';
+            swirlPrompt.classList.remove('done');
+          }
+        } else if (state.stage === 'photosRising') {
+          state.snowIntensity = 1;
+          state.photosReveal = Math.min(1, state.photosReveal + dt * 0.55);
+          if (state.photosReveal >= 0.995) {
+            state.photosReveal = 1;
+            state.stage = 'ready';
+            state.dwellCooldownUntil = now + 700;
+          }
+        }
+
+        const idleSinceDrag = now - state.lastManualInteraction > 1400;
+        if (!state.isDragging && !state.handDetected && idleSinceDrag) {
+          state.targetRotY += state.autoSpinSpeed * (dt * 60);
+        }
+
+        state.rotY += (state.targetRotY - state.rotY) * 0.085;
+        state.pitch += (state.targetPitch - state.pitch) * 0.085;
+        state.dispersion += (state.targetDispersion - state.dispersion) * 0.088;
+
+        const cosY = Math.cos(state.rotY);
+        const sinY = Math.sin(state.rotY);
+        const cosX = Math.cos(state.pitch);
+        const sinX = Math.sin(state.pitch);
+
+        const minDim = Math.min(width, height);
+        const fov = minDim * 0.92;
+        const viewDist = 680;
+
+        drawLakeTreeReflection(state.assemblyProgress, state.dispersion, timeSec);
+        drawSnowLayer(false, dt, timeSec);
+
+        const prog = state.assemblyProgress;
+        const treeDone = state.stage !== 'awaitTree';
+        const d = state.dispersion;
+
+        drawSpiralWeaveTrail(prog, cosY, sinY, cosX, sinX, fov, viewDist);
+
+        const renderQueue = [];
+
+        for (let i = 0; i < stars.length; i++) {
+          const s = stars[i];
+          const act = treeDone
+            ? 1
+            : clamp01((prog - s.chainOrder * 0.86) / 0.14);
+
+          const activeT = act * (1 - d);
+          const swirlAngle = (d * (1 - d) + (1 - act) * act * 0.65) * 2.3;
+          const txBase = s.cx + (s.tx - s.cx) * activeT;
+          const tzBase = s.cz + (s.tz - s.cz) * activeT;
+
+          const goalX = txBase * Math.cos(swirlAngle) - tzBase * Math.sin(swirlAngle);
+          const goalZ = txBase * Math.sin(swirlAngle) + tzBase * Math.cos(swirlAngle);
+          const goalY = s.cy + (s.ty - s.cy) * activeT + Math.sin(timeSec * 0.9 + s.phase) * (2.5 + (1 - activeT) * 8);
+
+          s.vx = (s.vx + (goalX - s.x) * s.stiffness) * s.damping;
+          s.vy = (s.vy + (goalY - s.y) * s.stiffness) * s.damping;
+          s.vz = (s.vz + (goalZ - s.z) * s.stiffness) * s.damping;
+          s.x += s.vx;
+          s.y += s.vy;
+          s.z += s.vz;
+
+          const proj = project3D(s.x, s.y, s.z, cosY, sinY, cosX, sinX, fov, viewDist);
+          if (proj) {
+            renderQueue.push({
+              type: 'star',
+              obj: s,
+              proj,
+              depth: proj.depth,
+              brightness: 0.14 + 0.86 * act
+            });
+          }
+        }
+
+        if (!treeDone && prog > 0.01) {
+          const headT = 0.98 - prog * 0.95;
+          const headAngle = headT * Math.PI * 2 * 6.2;
+          const headR = Math.pow(headT, 0.92) * TREE_BASE_RADIUS;
+          const hx = Math.cos(headAngle) * headR;
+          const hz = Math.sin(headAngle) * headR;
+          const hy = -TREE_HEIGHT / 2 + headT * TREE_HEIGHT;
+          const headProj = project3D(hx, hy, hz, cosY, sinY, cosX, sinX, fov, viewDist);
+          if (headProj) {
+            renderQueue.push({ type: 'cometHead', proj: headProj, depth: headProj.depth - 10 });
+          }
+        }
+
+        const topperAct = treeDone ? 1 : clamp01((prog - 0.86) / 0.14);
+        if (topperAct > 0.01) {
+          const topperY = -TREE_HEIGHT / 2 - 20 - d * 48 + Math.sin(timeSec * 1.8) * 3;
+          const topperProj = project3D(0, topperY, 0, cosY, sinY, cosX, sinX, fov, viewDist);
+          if (topperProj) {
+            renderQueue.push({ type: 'topper', proj: topperProj, depth: topperProj.depth, visAlpha: topperAct });
+          }
+        }
+
+        if (state.photosReveal > 0.005) {
+          for (let i = 0; i < photoCards.length; i++) {
+            const card = photoCards[i];
+            card.screenRect = null;
+            card.screenCenter = null;
+
+            const cardAct = clamp01((state.photosReveal - card.stepFrac * 0.72) / 0.28);
+            if (cardAct <= 0.01) continue;
+
+            const goalX = card.tx + (card.cx - card.tx) * d;
+            const goalY = card.ty + (card.cy - card.ty) * d;
+            const goalZ = card.tz + (card.cz - card.tz) * d;
+
+            card.x += (goalX - card.x) * card.stiffness;
+            card.y += (goalY - card.y) * card.stiffness;
+            card.z += (goalZ - card.z) * card.stiffness;
+
+            const proj = project3D(card.x, card.y, card.z, cosY, sinY, cosX, sinX, fov, viewDist);
+            if (proj) {
+              renderQueue.push({ type: 'photo', obj: card, proj, depth: proj.depth, revealAlpha: cardAct });
+            }
+          }
+        }
+
+        renderQueue.sort((a, b) => b.depth - a.depth);
+
+        ctx.save();
+        let inAdditive = false;
+
+        for (let i = 0; i < renderQueue.length; i++) {
+          const item = renderQueue[i];
+
+          if (item.type === 'star') {
+            if (!inAdditive) {
+              ctx.globalCompositeOperation = 'lighter';
+              inAdditive = true;
+            }
+            const s = item.obj;
+            const p = item.proj;
+            const twinkle = 0.48 + 0.52 * Math.sin(timeSec * s.twinkleSpeed + s.phase);
+            const depthFade = Math.max(0.24, Math.min(1, 1.32 - (p.depth - 480) / 920));
+            const alpha = twinkle * depthFade * item.brightness;
+            const r = s.size * p.scale * (0.76 + twinkle * 0.42);
+
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(sprites[s.colorKey], p.sx - r, p.sy - r, r * 2, r * 2);
+
+            if (s.isFlare && twinkle > 0.80 && item.brightness > 0.7) {
+              drawFlare(p.sx, p.sy, r * 1.65, alpha * 0.82, '#fffdf6');
+            }
+          } else if (item.type === 'cometHead') {
+            if (!inAdditive) {
+              ctx.globalCompositeOperation = 'lighter';
+              inAdditive = true;
+            }
+            const p = item.proj;
+            const r = 38 * p.scale;
+            ctx.globalAlpha = 0.95;
+            ctx.drawImage(sprites.topper, p.sx - r, p.sy - r, r * 2, r * 2);
+            drawFlare(p.sx, p.sy, 24 * p.scale, 0.96, '#fffdf5');
+          } else if (item.type === 'topper') {
+            if (!inAdditive) {
+              ctx.globalCompositeOperation = 'lighter';
+              inAdditive = true;
+            }
+            const p = item.proj;
+            const pulse = 0.88 + 0.12 * Math.sin(timeSec * 2.4);
+            const r = 56 * p.scale * pulse * item.visAlpha;
+
+            ctx.globalAlpha = 0.96 * item.visAlpha;
+            ctx.drawImage(sprites.topper, p.sx - r, p.sy - r, r * 2, r * 2);
+            drawFlare(p.sx, p.sy, 34 * p.scale * pulse * item.visAlpha, 0.98 * item.visAlpha, '#fffdf5');
+            drawFlare(p.sx, p.sy, 18 * p.scale * pulse * item.visAlpha, 0.76 * item.visAlpha, '#f5d88c');
+          } else if (item.type === 'photo') {
+            inAdditive = false;
+            drawPhotoCard(item.obj, item.proj, timeSec, item.revealAlpha);
+          }
+        }
+        ctx.restore();
+
+        drawSnowLayer(true, dt, timeSec);
+        drawSwirlTrails(dt);
+        updateFingertipDwell(now);
+
+        requestAnimationFrame(animate);
+      }
+
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
